@@ -1,0 +1,9 @@
+/target
+**/*.rs.bk
+*.pdb
+.DS_Store
+Thumbs.db
+schema-report.json
+schema-report.html
+/reports/
+/tmp/

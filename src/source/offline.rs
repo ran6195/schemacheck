@@ -1,0 +1,194 @@
+//! Offline static directory loader for local HTML exports (e.g. `joomla2static`, Astro, Hugo).
+
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+use url::Url;
+use walkdir::WalkDir;
+
+use crate::cli::AuditConfig;
+use crate::error::{AppError, AppResult};
+use crate::model::{PageDocument, PageOrigin};
+use crate::source::LoadedSite;
+use crate::url_utils;
+
+/// Internal report filenames that should never be audited as site pages.
+const IGNORED_HTML_FILES: &[&str] = &["schema-report.html", "migration-report.html"];
+
+/// Walks `dir` for `.html` files and builds [`PageDocument`] entries.
+///
+/// If `base_url` is `None`, attempts to auto-detect `source_url` from a `migration-report.json`
+/// in `dir` when present.
+pub async fn load_offline_dir(
+    dir: &Path,
+    base_url: Option<&Url>,
+    config: &AuditConfig,
+) -> AppResult<LoadedSite> {
+    if !dir.is_dir() {
+        return Err(AppError::InvalidDirectory {
+            path: dir.to_path_buf(),
+        });
+    }
+
+    let resolved_base_url = match base_url {
+        Some(url) => Some(normalize_base_url(url)),
+        None => detect_base_url_from_migration_report(dir).await,
+    };
+
+    let mut html_files: Vec<PathBuf> = WalkDir::new(dir)
+        .follow_links(false)
+        .sort_by_file_name()
+        .into_iter()
+        .filter_entry(|entry| {
+            let name = entry.file_name().to_string_lossy();
+            // Skip hidden directories like `.git` or `.next`, but never skip the root `dir` itself.
+            !(entry.depth() > 0 && entry.file_type().is_dir() && name.starts_with('.'))
+        })
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_file())
+        .map(|entry| entry.into_path())
+        .filter(|path| is_auditable_html_file(path))
+        .collect();
+
+    html_files.sort();
+
+    let mut pages = Vec::new();
+    for file_path in html_files {
+        let rel = file_path.strip_prefix(dir).unwrap_or(&file_path);
+        let site_path = rel_path_to_site_path(rel);
+
+        if url_utils::is_excluded(&site_path, &config.exclude_patterns) {
+            continue;
+        }
+
+        if let Some(limit) = config.max_pages
+            && pages.len() >= limit {
+                break;
+            }
+
+        let bytes = tokio::fs::read(&file_path)
+            .await
+            .map_err(|source| AppError::Io {
+                path: file_path.clone(),
+                source,
+            })?;
+        let html = String::from_utf8_lossy(&bytes).into_owned();
+
+        let url = match &resolved_base_url {
+            Some(base) => join_base_and_path(base, &site_path),
+            None => site_path.clone(),
+        };
+
+        pages.push(PageDocument {
+            url,
+            path: site_path,
+            local_file: Some(file_path),
+            http_status: None,
+            origin: PageOrigin::Offline,
+            html,
+        });
+    }
+
+    Ok(LoadedSite {
+        mode: "offline-dir".to_string(),
+        target: Some(dir.display().to_string()),
+        base_url: resolved_base_url,
+        pages,
+    })
+}
+
+fn is_auditable_html_file(path: &Path) -> bool {
+    let Some(file_name) = path.file_name().and_then(|s| s.to_str()) else {
+        return false;
+    };
+    if IGNORED_HTML_FILES
+        .iter()
+        .any(|ignored| file_name.eq_ignore_ascii_case(ignored))
+    {
+        return false;
+    }
+    matches!(
+        path.extension()
+            .and_then(|s| s.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .as_deref(),
+        Some("html" | "htm")
+    )
+}
+
+/// Converts a relative file path (e.g. `contatti/index.html` or `about.html`)
+/// into a canonical site-relative URL path (`/contatti/`, `/about.html`, `/`).
+fn rel_path_to_site_path(rel: &Path) -> String {
+    let parts: Vec<String> = rel
+        .components()
+        .filter_map(|c| c.as_os_str().to_str().map(ToString::to_string))
+        .collect();
+
+    if parts.is_empty() {
+        return "/".to_string();
+    }
+
+    if let Some(last) = parts.last()
+        && (last.eq_ignore_ascii_case("index.html") || last.eq_ignore_ascii_case("index.htm")) {
+            if parts.len() == 1 {
+                return "/".to_string();
+            }
+            return format!("/{}/", parts[..parts.len() - 1].join("/"));
+        }
+
+    format!("/{}", parts.join("/"))
+}
+
+fn normalize_base_url(url: &Url) -> Url {
+    let mut base = url_utils::normalize_url(url);
+    base.set_query(None);
+    if !base.path().ends_with('/') {
+        let p = format!("{}/", base.path());
+        base.set_path(&p);
+    }
+    base
+}
+
+fn join_base_and_path(base: &Url, site_path: &str) -> String {
+    let base_str = base.as_str().trim_end_matches('/');
+    let rel = site_path.trim_start_matches('/');
+    if rel.is_empty() {
+        format!("{base_str}/")
+    } else {
+        format!("{base_str}/{rel}")
+    }
+}
+
+async fn detect_base_url_from_migration_report(dir: &Path) -> Option<Url> {
+    let report_path = dir.join("migration-report.json");
+    let raw = tokio::fs::read_to_string(&report_path).await.ok()?;
+    let json: Value = serde_json::from_str(&raw).ok()?;
+
+    let candidate = json
+        .get("source_url")
+        .or_else(|| json.get("base_url"))
+        .or_else(|| json.get("site_url"))
+        .and_then(Value::as_str)?;
+
+    AuditConfig::parse_http_url(candidate)
+        .ok()
+        .map(|u| normalize_base_url(&u))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maps_relative_html_paths_to_site_paths() {
+        assert_eq!(rel_path_to_site_path(Path::new("index.html")), "/");
+        assert_eq!(
+            rel_path_to_site_path(Path::new("contatti/index.html")),
+            "/contatti/"
+        );
+        assert_eq!(
+            rel_path_to_site_path(Path::new("blog/post-1.html")),
+            "/blog/post-1.html"
+        );
+    }
+}
