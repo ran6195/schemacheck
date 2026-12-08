@@ -22,6 +22,9 @@ pub fn print_terminal_summary(report: &SiteAuditReport) {
     if let Some(target) = &report.target {
         println!("Target: {target}");
     }
+    if let Some(base_url) = &report.base_url {
+        println!("Base URL: {base_url}");
+    }
     println!(
         "Pages: {} total ({} audited, {} skipped) | JSON-LD: {} with, {} without",
         s.pages_total,

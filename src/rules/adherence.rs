@@ -6,8 +6,8 @@ use url::Url;
 
 use crate::model::{Finding, JsonLdNode, RuleCategory, Severity};
 use crate::rules::{
-    RuleContext, extract_urls_from_value, node_has_any_type, normalize_text, prop_str, resolve_ref,
-    strip_html_tags, token_overlap_ratio,
+    RuleContext, extract_urls_from_value, is_org_or_local_business_node, node_has_any_type,
+    normalize_text, prop_str, resolve_ref, strip_html_tags, token_overlap_ratio,
 };
 use crate::url_utils;
 
@@ -27,25 +27,6 @@ const ARTICLE_TYPES: &[&str] = &[
     "NewsArticle",
     "TechArticle",
     "ScholarlyArticle",
-];
-
-const ORG_TYPES: &[&str] = &[
-    "Organization",
-    "LocalBusiness",
-    "Restaurant",
-    "Store",
-    "MedicalBusiness",
-    "LegalService",
-    "ProfessionalService",
-    "Hotel",
-    "AutoRepair",
-    "Dentist",
-    "HomeAndConstructionBusiness",
-    "FinancialService",
-    "RealEstateAgent",
-    "FoodEstablishment",
-    "HealthAndBeautyBusiness",
-    "SportsActivityLocation",
 ];
 
 /// Runs Group C (JSON-LD <-> HTML content adherence) checks on a page.
@@ -90,7 +71,7 @@ pub fn check_adherence(ctx: &RuleContext<'_>, findings: &mut Vec<Finding>) {
             check_breadcrumb_dom(ctx, node, findings);
         }
 
-        if node_has_any_type(node, ORG_TYPES) {
+        if is_org_or_local_business_node(node) {
             check_contact_visible(ctx, node, findings);
         }
 

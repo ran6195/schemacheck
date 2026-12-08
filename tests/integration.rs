@@ -425,3 +425,70 @@ async fn online_crawl_sitemap_and_asset_check_via_wiremock() {
     assert_eq!(sm_report.mode, "online-sitemap");
     assert_eq!(sm_report.summary.pages_audited, 2);
 }
+
+#[tokio::test]
+async fn home_goods_store_offer_catalog_and_canonical_base_url_autodetect() {
+    let site_dir = TempDir::new().expect("site temp dir");
+
+    // No migration-report.json and no --base-url: should auto-detect base_url from canonical!
+    fs::write(
+        site_dir.path().join("index.html"),
+        r#"<!doctype html>
+        <html lang="it">
+        <head>
+          <title>Showroom Arredo Bagno</title>
+          <link rel="canonical" href="https://arredo.example.it/">
+          <script type="application/ld+json">
+          {
+            "@context": "https://schema.org",
+            "@type": "HomeGoodsStore",
+            "name": "Showroom Arredo Bagno",
+            "url": "https://arredo.example.it/",
+            "telephone": "+39 051 123456",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Via Roma 1",
+              "addressLocality": "Bologna"
+            },
+            "openingHoursSpecification": [
+              { "@type": "OpeningHoursSpecification", "dayOfWeek": "Monday" }
+            ],
+            "hasOfferCatalog": {
+              "@type": "OfferCatalog",
+              "name": "Servizi",
+              "itemListElement": [
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Ristrutturazione bagno"
+                  }
+                }
+              ]
+            }
+          }
+          </script>
+        </head>
+        <body>
+          <h1>Showroom Arredo Bagno</h1>
+          <p>Chiama <a href="tel:+39051123456">+39 051 123456</a>.</p>
+        </body>
+        </html>"#,
+    )
+    .unwrap();
+
+    let cfg = make_config(
+        AuditInput::OfflineDir {
+            dir: site_dir.path().to_path_buf(),
+            base_url: None,
+        },
+        None,
+    );
+
+    let report = run_audit(&cfg).await.expect("audit succeeds");
+    assert_eq!(report.base_url.as_deref(), Some("https://arredo.example.it/"));
+    assert_eq!(report.pages[0].url, "https://arredo.example.it/");
+    // Offer inside hasOfferCatalog should NOT trigger missing price/priceCurrency/availability
+    assert_eq!(report.summary.errors, 0, "unexpected errors: {:?}", report.pages[0].findings);
+    assert_eq!(report.summary.warnings, 0, "unexpected warnings: {:?}", report.pages[0].findings);
+}

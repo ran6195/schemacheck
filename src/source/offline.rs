@@ -2,12 +2,14 @@
 
 use std::path::{Path, PathBuf};
 
+use scraper::Html;
 use serde_json::Value;
 use url::Url;
 use walkdir::WalkDir;
 
 use crate::cli::AuditConfig;
 use crate::error::{AppError, AppResult};
+use crate::extract::{jsonld, page_facts};
 use crate::model::{PageDocument, PageOrigin};
 use crate::source::LoadedSite;
 use crate::url_utils;
@@ -30,7 +32,7 @@ pub async fn load_offline_dir(
         });
     }
 
-    let resolved_base_url = match base_url {
+    let mut resolved_base_url = match base_url {
         Some(url) => Some(normalize_base_url(url)),
         None => detect_base_url_from_migration_report(dir).await,
     };
@@ -87,6 +89,15 @@ pub async fn load_offline_dir(
             origin: PageOrigin::Offline,
             html,
         });
+    }
+
+    if resolved_base_url.is_none()
+        && let Some(inferred) = detect_base_url_from_pages(&pages)
+    {
+        for page in &mut pages {
+            page.url = join_base_and_path(&inferred, &page.path);
+        }
+        resolved_base_url = Some(inferred);
     }
 
     Ok(LoadedSite {
@@ -173,6 +184,66 @@ async fn detect_base_url_from_migration_report(dir: &Path) -> Option<Url> {
     AuditConfig::parse_http_url(candidate)
         .ok()
         .map(|u| normalize_base_url(&u))
+}
+
+/// Fallback auto-detection for `--dir` when neither `--base-url` nor `migration-report.json`
+/// is present: inspects `<link rel="canonical">`, `og:url`, or JSON-LD `WebSite.url`
+/// from the homepage (or first non-redirect pages) and returns its origin.
+fn detect_base_url_from_pages(pages: &[PageDocument]) -> Option<Url> {
+    let mut ordered: Vec<&PageDocument> = Vec::new();
+    if let Some(home) = pages.iter().find(|p| p.path == "/") {
+        ordered.push(home);
+    }
+    for page in pages.iter().take(15) {
+        if page.path != "/" {
+            ordered.push(page);
+        }
+    }
+
+    // 1. Prefer `<link rel="canonical">` or `og:url`
+    for page in &ordered {
+        let doc = Html::parse_document(&page.html);
+        let facts = page_facts::extract_page_facts(&doc);
+        if facts.is_meta_refresh_redirect {
+            continue;
+        }
+        for candidate in [facts.canonical.as_deref(), facts.og_url.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            if let Ok(parsed) = AuditConfig::parse_http_url(candidate) {
+                return Some(extract_origin(&parsed));
+            }
+        }
+    }
+
+    // 2. Fallback to JSON-LD `WebSite.url`
+    for page in &ordered {
+        let doc = Html::parse_document(&page.html);
+        let extracted = jsonld::extract_jsonld(&doc);
+        for node in &extracted.nodes {
+            let is_website = node
+                .types
+                .iter()
+                .any(|t| jsonld::normalize_schema_type(t).eq_ignore_ascii_case("WebSite"));
+            if is_website
+                && let Some(raw_url) = node.raw.get("url").and_then(Value::as_str)
+                && let Ok(parsed) = AuditConfig::parse_http_url(raw_url)
+            {
+                return Some(extract_origin(&parsed));
+            }
+        }
+    }
+
+    None
+}
+
+fn extract_origin(url: &Url) -> Url {
+    let mut origin = url.clone();
+    origin.set_path("/");
+    origin.set_query(None);
+    origin.set_fragment(None);
+    origin
 }
 
 #[cfg(test)]

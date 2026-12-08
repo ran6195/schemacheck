@@ -111,6 +111,15 @@ const HTML_TEMPLATE: &str = r##"<!doctype html>
     }
     .controls input[type="search"] { flex: 1 1 220px; }
     .toggle { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.86rem; color: var(--text); cursor: pointer; }
+    .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+    .segmented button { border: 0; border-radius: 0; background: var(--card); padding: 0.42rem 0.75rem; }
+    .segmented button + button { border-left: 1px solid var(--border); }
+    .segmented button.active { background: var(--accent); color: #fff; }
+    .group-meta { padding: 0.7rem 1rem; background: #f8fafc; border-bottom: 1px solid var(--border); font-size: 0.86rem; }
+    .occ-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    .occ-table th, .occ-table td { text-align: left; padding: 0.5rem 0.85rem; border-top: 1px solid var(--border); vertical-align: top; }
+    .occ-table th { background: #fcfcfd; color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.03em; border-top: 0; }
+    .occ-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; word-break: break-all; }
     .badge {
       display: inline-block;
       padding: 0.14rem 0.5rem;
@@ -178,6 +187,10 @@ const HTML_TEMPLATE: &str = r##"<!doctype html>
     <section class="chips" id="ruleChips"></section>
 
     <section class="controls">
+      <div class="segmented" role="group" aria-label="Modalità vista">
+        <button id="viewGrouped" type="button">Per regola</button>
+        <button id="viewPage" type="button">Per pagina</button>
+      </div>
       <input id="search" type="search" placeholder="Cerca URL, codice regola, messaggio...">
       <select id="sevFilter">
         <option value="all">Tutte le severità</option>
@@ -210,6 +223,7 @@ const HTML_TEMPLATE: &str = r##"<!doctype html>
   <script>
     const report = JSON.parse(document.getElementById('report-data').textContent);
     let lastFilteredFindings = [];
+    let viewMode = (report.summary && report.summary.pages_audited > 10) ? 'grouped' : 'page';
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -307,6 +321,8 @@ const HTML_TEMPLATE: &str = r##"<!doctype html>
       document.querySelectorAll('.chip').forEach(el => {
         el.classList.toggle('active', el.dataset.code === code);
       });
+      document.getElementById('viewGrouped').classList.toggle('active', viewMode === 'grouped');
+      document.getElementById('viewPage').classList.toggle('active', viewMode === 'page');
 
       const matchFinding = f => {
         if (sev !== 'all' && f.severity !== sev) return false;
@@ -322,6 +338,73 @@ const HTML_TEMPLATE: &str = r##"<!doctype html>
 
       const chunks = [];
       lastFilteredFindings = [];
+
+      if (viewMode === 'grouped') {
+        const allFindings = [
+          ...(report.site_findings || []),
+          ...(report.pages || []).flatMap(p => (p.findings || []))
+        ].filter(matchFinding);
+
+        lastFilteredFindings.push(...allFindings);
+
+        const groups = new Map();
+        for (const f of allFindings) {
+          const key = `${f.severity}||${f.code}||${f.category}||${f.schema_type || ''}||${f.message}`;
+          if (!groups.has(key)) {
+            groups.set(key, { sample: f, items: [], pages: new Set() });
+          }
+          const g = groups.get(key);
+          g.items.push(f);
+          g.pages.add(f.page_url);
+        }
+
+        const sevOrder = { error: 0, warning: 1, info: 2 };
+        const sortedGroups = Array.from(groups.values()).sort((a, b) =>
+          (sevOrder[a.sample.severity] - sevOrder[b.sample.severity]) || (b.items.length - a.items.length)
+        );
+
+        for (const g of sortedGroups) {
+          const f = g.sample;
+          const rows = g.items.map(item => `
+            <tr>
+              <td class="mono">${esc(item.page_url)}</td>
+              <td class="mono">${esc(item.json_path || '-')}</td>
+              <td>${item.found ? `<code>${esc(item.found)}</code>` : '-'}</td>
+              <td>${item.expected ? `<code>${esc(item.expected)}</code>` : '-'}</td>
+            </tr>
+          `).join('');
+          const countLabel = g.pages.size === g.items.length
+            ? `${g.pages.size} ${g.pages.size === 1 ? 'pagina' : 'pagine'}`
+            : `${g.items.length} occorrenze (${g.pages.size} pag.)`;
+          chunks.push(`
+            <details class="card" ${g.items.length <= 8 ? 'open' : ''}>
+              <summary class="card-head">
+                <div class="finding-top" style="margin:0">
+                  <span class="badge ${esc(f.severity)}">${esc(f.severity)}</span>
+                  <span class="code">${esc(f.code)}</span>
+                  <span class="badge cat">${esc(f.category)}</span>
+                  ${f.schema_type ? `<span class="badge type">${esc(f.schema_type)}</span>` : ''}
+                  <span>${esc(f.message)}</span>
+                </div>
+                <div class="head-right"><span class="badge type">${esc(countLabel)}</span></div>
+              </summary>
+              ${f.hint ? `<div class="group-meta"><strong>Suggerimento:</strong> ${esc(f.hint)}</div>` : ''}
+              <table class="occ-table">
+                <thead>
+                  <tr><th>Pagina</th><th>Percorso JSON</th><th>Trovato</th><th>Atteso</th></tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </details>
+          `);
+        }
+
+        document.getElementById('results').innerHTML = chunks.length
+          ? chunks.join('')
+          : '<div class="empty">Nessun finding corrispondente ai filtri selezionati.</div>';
+        return;
+      }
+
       const hasFilterActive = sev !== 'all' || cat !== 'all' || code !== 'all' || onlyIssues || q !== '';
       const autoOpen = hasFilterActive || (report.pages || []).length <= 10;
 
@@ -383,6 +466,14 @@ const HTML_TEMPLATE: &str = r##"<!doctype html>
       URL.revokeObjectURL(url);
     }
 
+    document.getElementById('viewGrouped').addEventListener('click', () => {
+      viewMode = 'grouped';
+      render();
+    });
+    document.getElementById('viewPage').addEventListener('click', () => {
+      viewMode = 'page';
+      render();
+    });
     document.getElementById('expandAll').addEventListener('click', () => {
       document.querySelectorAll('details.card').forEach(d => { d.open = true; });
     });

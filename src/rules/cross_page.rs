@@ -7,27 +7,11 @@ use url::Url;
 
 use crate::extract::ExtractedPage;
 use crate::model::{Finding, PageDocument, RuleCategory, Severity};
-use crate::rules::{extract_urls_from_value, node_has_any_type, normalize_text, prop_str};
+use crate::rules::{
+    extract_urls_from_value, is_org_or_local_business_node, node_has_any_type, normalize_text,
+    prop_str,
+};
 use crate::url_utils;
-
-const ORG_TYPES: &[&str] = &[
-    "Organization",
-    "LocalBusiness",
-    "Restaurant",
-    "Store",
-    "MedicalBusiness",
-    "LegalService",
-    "ProfessionalService",
-    "Hotel",
-    "AutoRepair",
-    "Dentist",
-    "HomeAndConstructionBusiness",
-    "FinancialService",
-    "RealEstateAgent",
-    "FoodEstablishment",
-    "HealthAndBeautyBusiness",
-    "SportsActivityLocation",
-];
 
 const SITE_OWNED_TYPES: &[&str] = &[
     "WebSite",
@@ -90,7 +74,7 @@ fn check_organization_conflicts(
             continue;
         }
         for node in &extracted.jsonld.nodes {
-            if !node_has_any_type(node, ORG_TYPES) {
+            if !is_org_or_local_business_node(node) {
                 continue;
             }
             let org_key = node
@@ -182,9 +166,11 @@ fn check_foreign_domains(
 
             // Check `@id` on site-owned entities
             if let Some(id) = &node.id
-                && (node_has_any_type(node, SITE_OWNED_TYPES) || node_has_any_type(node, ORG_TYPES)) {
-                    candidate_urls.push(id.clone());
-                }
+                && (node_has_any_type(node, SITE_OWNED_TYPES)
+                    || is_org_or_local_business_node(node))
+            {
+                candidate_urls.push(id.clone());
+            }
 
             if node_has_any_type(node, SITE_OWNED_TYPES) {
                 for field in ["url", "mainEntityOfPage"] {

@@ -5,7 +5,10 @@
 use serde_json::Value;
 
 use crate::model::{Finding, JsonLdNode, RuleCategory, Severity};
-use crate::rules::{RuleContext, node_has_any_type, prop_str, resolve_ref};
+use crate::rules::{
+    RuleContext, is_local_business_node, is_org_or_local_business_node, node_has_any_type,
+    prop_str, resolve_ref,
+};
 
 const WEBPAGE_TYPES: &[&str] = &[
     "WebPage",
@@ -17,24 +20,6 @@ const WEBPAGE_TYPES: &[&str] = &[
     "SearchResultsPage",
     "CheckoutPage",
     "QAPage",
-];
-
-const LOCAL_BUSINESS_TYPES: &[&str] = &[
-    "LocalBusiness",
-    "Restaurant",
-    "Store",
-    "MedicalBusiness",
-    "LegalService",
-    "ProfessionalService",
-    "Hotel",
-    "AutoRepair",
-    "Dentist",
-    "HomeAndConstructionBusiness",
-    "FinancialService",
-    "RealEstateAgent",
-    "FoodEstablishment",
-    "HealthAndBeautyBusiness",
-    "SportsActivityLocation",
 ];
 
 const ARTICLE_TYPES: &[&str] = &[
@@ -58,8 +43,8 @@ pub fn check_schema_types(ctx: &RuleContext<'_>, findings: &mut Vec<Finding>) {
         if node_has_any_type(node, WEBPAGE_TYPES) {
             check_webpage(ctx, node, findings);
         }
-        if node_has_any_type(node, &["Organization"]) || node_has_any_type(node, LOCAL_BUSINESS_TYPES) {
-            let is_local = node_has_any_type(node, LOCAL_BUSINESS_TYPES);
+        if is_org_or_local_business_node(node) {
+            let is_local = is_local_business_node(node);
             check_organization(ctx, node, is_local, findings);
         }
         if node_has_any_type(node, ARTICLE_TYPES) {
@@ -367,9 +352,18 @@ fn check_product(ctx: &RuleContext<'_>, node: &JsonLdNode, findings: &mut Vec<Fi
 }
 
 fn check_offer(ctx: &RuleContext<'_>, node: &JsonLdNode, findings: &mut Vec<Finding>) {
-    if !has_non_empty_field(&node.raw, "price")
-        && !has_non_empty_field(&node.raw, "priceSpecification")
-    {
+    // Offers listed inside `hasOfferCatalog` or describing a `Service` via `itemOffered`
+    // commonly omit fixed pricing and should not be flagged as broken e-commerce offers.
+    let is_service_catalog_offer =
+        node.json_path.contains("hasOfferCatalog") || node.raw.get("itemOffered").is_some();
+    let has_price = has_non_empty_field(&node.raw, "price")
+        || has_non_empty_field(&node.raw, "priceSpecification");
+
+    if is_service_catalog_offer && !has_price {
+        return;
+    }
+
+    if !has_price {
         push_missing_field(ctx, node, "price", Severity::Error, true, findings);
     }
     require_field(ctx, node, "priceCurrency", Severity::Error, findings);
