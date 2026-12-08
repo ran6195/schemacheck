@@ -32,26 +32,25 @@ jobs:
         run: cargo test --locked
 
   build:
-    name: Build (${{ matrix.target }})
+    name: Build (${{ matrix.name }})
     needs: test
     strategy:
       fail-fast: false
       matrix:
         include:
-          - target: x86_64-unknown-linux-gnu
+          - name: linux-x86_64
             os: ubuntu-latest
+            targets: x86_64-unknown-linux-gnu
             archive: tar.gz
             bin: schemacheck
-          - target: aarch64-apple-darwin
+          - name: macos-universal
             os: macos-latest
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
             archive: tar.gz
             bin: schemacheck
-          - target: x86_64-apple-darwin
-            os: macos-latest
-            archive: tar.gz
-            bin: schemacheck
-          - target: x86_64-pc-windows-msvc
+          - name: windows-x86_64
             os: windows-latest
+            targets: x86_64-pc-windows-msvc
             archive: zip
             bin: schemacheck.exe
 
@@ -61,37 +60,49 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.targets }}
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: release-${{ matrix.target }}
+          key: release-${{ matrix.name }}
 
-      - name: Build release binary
-        run: cargo build --release --locked --target ${{ matrix.target }}
-
-      - name: Package archive (Unix)
+      - name: Build & package (Unix)
         if: matrix.archive == 'tar.gz'
         shell: bash
         run: |
-          mkdir -p dist/pkg
-          cp "target/${{ matrix.target }}/release/${{ matrix.bin }}" dist/pkg/
-          cp README.md dist/pkg/
-          tar -C dist/pkg -czf "dist/schemacheck-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" .
+          mkdir -p dist
+          IFS=',' read -ra TARGETS <<< "${{ matrix.targets }}"
+          for target in "${TARGETS[@]}"; do
+            echo "Building for $target..."
+            cargo build --release --locked --target "$target"
+            rm -rf dist/pkg
+            mkdir -p dist/pkg
+            cp "target/$target/release/${{ matrix.bin }}" dist/pkg/
+            cp README.md dist/pkg/
+            tar -C dist/pkg -czf "dist/schemacheck-${GITHUB_REF_NAME}-${target}.tar.gz" .
+          done
 
-      - name: Package archive (Windows)
+      - name: Build & package (Windows)
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist/pkg | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.bin }}" dist/pkg/
-          Copy-Item README.md dist/pkg/
-          Compress-Archive -Path dist/pkg/* -DestinationPath "dist/schemacheck-${env:GITHUB_REF_NAME}-${{ matrix.target }}.zip"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $targets = "${{ matrix.targets }}".Split(",")
+          foreach ($target in $targets) {
+            Write-Host "Building for $target..."
+            cargo build --release --locked --target $target
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if (Test-Path dist/pkg) { Remove-Item -Recurse -Force dist/pkg }
+            New-Item -ItemType Directory -Force -Path dist/pkg | Out-Null
+            Copy-Item "target/$target/release/${{ matrix.bin }}" dist/pkg/
+            Copy-Item README.md dist/pkg/
+            Compress-Archive -Path dist/pkg/* -DestinationPath "dist/schemacheck-${env:GITHUB_REF_NAME}-${target}.zip"
+          }
 
       - name: Upload release artifact
         uses: actions/upload-artifact@v4
         with:
-          name: release-${{ matrix.target }}
+          name: release-${{ matrix.name }}
           path: dist/schemacheck-*
 
   release:
