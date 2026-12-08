@@ -1,9 +1,10 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::time::Duration;
 
-use schemacheck::cli::{AuditConfig, AuditInput, FailOn, OutputFormat};
-use schemacheck::{run_audit, should_fail};
+use clap::Parser;
+use schemacheck::cli::{AuditConfig, AuditInput, CliArgs, FailOn, OutputFormat};
+use schemacheck::{diff, run_audit, should_fail};
 use tempfile::TempDir;
 use url::Url;
 use wiremock::matchers::{method, path};
@@ -22,8 +23,10 @@ fn make_config(input: AuditInput, report_dir: Option<std::path::PathBuf>) -> Aud
         user_agent: "schemacheck-test/0.1".to_string(),
         fail_on: FailOn::Error,
         ignore_rules: HashSet::new(),
+        severity_overrides: HashMap::new(),
         output_format: OutputFormat::Text,
         show_progress: false,
+        loaded_config_path: None,
     }
 }
 
@@ -491,4 +494,86 @@ async fn home_goods_store_offer_catalog_and_canonical_base_url_autodetect() {
     // Offer inside hasOfferCatalog should NOT trigger missing price/priceCurrency/availability
     assert_eq!(report.summary.errors, 0, "unexpected errors: {:?}", report.pages[0].findings);
     assert_eq!(report.summary.warnings, 0, "unexpected warnings: {:?}", report.pages[0].findings);
+}
+
+#[tokio::test]
+async fn toml_config_severity_overrides_and_diff_reports_work() {
+    let site_before = TempDir::new().unwrap();
+    let site_after = TempDir::new().unwrap();
+
+    // Before: Article missing author (error) + datePublished (error) + image (warning)
+    fs::write(
+        site_before.path().join("post.html"),
+        r#"<!doctype html><html lang="it"><head><title>Post</title>
+        <script type="application/ld+json">
+        {"@context":"https://schema.org","@type":"Article","headline":"Post"}
+        </script></head><body><h1>Post</h1></body></html>"#,
+    )
+    .unwrap();
+
+    // After: fixed author & datePublished, but introduced FIELD_INVALID_URL on image
+    fs::write(
+        site_after.path().join("post.html"),
+        r#"<!doctype html><html lang="it"><head><title>Post</title>
+        <script type="application/ld+json">
+        {"@context":"https://schema.org","@type":"Article","headline":"Post","author":{"@type":"Person","name":"Anna"},"datePublished":"2026-03-01","image":"relative/img.jpg"}
+        </script></head><body><h1>Post</h1><img src="/relative/img.jpg" alt="x"></body></html>"#,
+    )
+    .unwrap();
+
+    // Test diff between before (domain A) and after (domain B)
+    let before_cfg = make_config(
+        AuditInput::OfflineDir {
+            dir: site_before.path().to_path_buf(),
+            base_url: Some(Url::parse("https://www.esempio.it").unwrap()),
+        },
+        None,
+    );
+    let after_cfg = make_config(
+        AuditInput::OfflineDir {
+            dir: site_after.path().to_path_buf(),
+            base_url: Some(Url::parse("https://staging.esempio.it").unwrap()),
+        },
+        None,
+    );
+
+    let before_report = run_audit(&before_cfg).await.unwrap();
+    let after_report = run_audit(&after_cfg).await.unwrap();
+
+    let diff_res = diff::diff_reports(&before_report, &after_report);
+    // Fixed: author + datePublished + missing image warning
+    assert!(diff_res.summary.fixed_by_code.contains_key("SCHEMA_REQUIRED_FIELD"));
+    // Regressed: FIELD_INVALID_URL
+    assert_eq!(diff_res.summary.regressed_by_code.get("FIELD_INVALID_URL"), Some(&1));
+    assert!(diff::should_fail_diff(&diff_res, FailOn::Error));
+    assert!(!diff::should_fail_diff(&diff_res, FailOn::Never));
+
+    // Test `.schemacheck.toml` auto-discovery & `[severity]` downgrade in `site_after`
+    fs::write(
+        site_after.path().join(".schemacheck.toml"),
+        r#"
+base_url = "https://www.esempio.it"
+ignore_rules = ["SCHEMA_RECOMMENDED_FIELD"]
+fail_on = "error"
+
+[severity]
+FIELD_INVALID_URL = "info"
+"#,
+    )
+    .unwrap();
+
+    let args = CliArgs::try_parse_from([
+        "schemacheck",
+        "--dir",
+        site_after.path().to_str().unwrap(),
+    ])
+    .unwrap();
+    let cfg = AuditConfig::from_cli(&args).unwrap();
+    assert!(cfg.loaded_config_path.is_some());
+
+    let overridden = run_audit(&cfg).await.unwrap();
+    // FIELD_INVALID_URL was downgraded to info -> 0 errors -> should NOT fail
+    assert_eq!(overridden.summary.errors, 0);
+    assert!(!should_fail(&overridden, cfg.fail_on));
+    assert!(overridden.summary.infos >= 1);
 }

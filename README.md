@@ -32,6 +32,25 @@ schemacheck --dir ./dist \
   --fail-on error \
   --ignore-rule SCHEMA_RECOMMENDED_FIELD \
   --format json
+
+# Confronto tra due report (fallisce in CI solo su NUOVE regressioni)
+schemacheck diff ./reports-prima/schema-report.json ./reports-dopo/schema-report.json --fail-on error
+```
+
+## Configurazione `.schemacheck.toml`
+
+`schemacheck` carica automaticamente un file `.schemacheck.toml` dalla cartella `--dir` o dalla directory corrente (oppure tramite `--config <FILE>`, disattivabile con `--no-config`). I flag CLI hanno sempre precedenza sul file.
+
+```toml
+base_url = "https://www.esempio.it"
+check_assets = true
+fail_on = "error"
+concurrency = 6
+excludes = ["/wp-admin", "/feed"]
+ignore_rules = ["SCHEMA_RECOMMENDED_FIELD", "JSONLD_CONTEXT_HTTP"]
+
+[severity]
+MATCH_HEADLINE = "info"
 ```
 
 ## Catalogo delle regole
@@ -83,7 +102,9 @@ schemacheck --dir ./dist \
 
 ```text
 src/
-├── cli.rs          # Flag CLI e validazione configurazione
+├── cli.rs          # Flag CLI, subcommand `diff` e merge configurazione
+├── config.rs       # Caricamento `.schemacheck.toml` e override `[severity]`
+├── diff.rs         # Confronto report JSON (risolti, regressioni, invariati)
 ├── model.rs        # Tipi di dominio (PageDocument, JsonLdGraph, PageFacts, Finding, Report)
 ├── source/         # Acquisizione pagine (online single/crawl/sitemap, offline dir)
 ├── extract/        # Parsing JSON-LD (@graph/@id) ed estrazione fatti HTML

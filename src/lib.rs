@@ -1,6 +1,8 @@
 //! Core library for `schemacheck`.
 
 pub mod cli;
+pub mod config;
+pub mod diff;
 pub mod error;
 pub mod extract;
 pub mod model;
@@ -59,6 +61,21 @@ pub async fn run_audit(config: &AuditConfig) -> AppResult<SiteAuditReport> {
                 .retain(|f| !config.ignore_rules.contains(&f.code.to_ascii_uppercase()));
         }
         site_findings.retain(|f| !config.ignore_rules.contains(&f.code.to_ascii_uppercase()));
+    }
+
+    if !config.severity_overrides.is_empty() {
+        for audit in &mut page_audits {
+            for f in &mut audit.findings {
+                if let Some(&sev) = config.severity_overrides.get(&f.code.to_ascii_uppercase()) {
+                    f.severity = sev;
+                }
+            }
+        }
+        for f in &mut site_findings {
+            if let Some(&sev) = config.severity_overrides.get(&f.code.to_ascii_uppercase()) {
+                f.severity = sev;
+            }
+        }
     }
 
     let summary = build_summary(&page_audits, &site_findings);

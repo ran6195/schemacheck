@@ -55,4 +55,7 @@ pub enum AppError {
 
     #[error("serialization error: {0}")]
     Json(#[from] serde_json::Error),
+
+    #[error("failed to parse config file '{path}': {message}")]
+    ConfigParse { path: PathBuf, message: String },
 }
