@@ -111,6 +111,9 @@ pub fn extract_page_facts(document: &Html) -> PageFacts {
                 "og:url" if facts.og_url.is_none() => {
                     facts.og_url = clean_opt(Some(content));
                 }
+                "og:site_name" if facts.og_site_name.is_none() => {
+                    facts.og_site_name = clean_text(content);
+                }
                 "article:published_time" if facts.article_published_time.is_none() => {
                     facts.article_published_time = clean_opt(Some(content));
                 }

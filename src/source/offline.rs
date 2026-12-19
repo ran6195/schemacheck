@@ -17,6 +17,89 @@ use crate::url_utils;
 /// Internal report filenames that should never be audited as site pages.
 const IGNORED_HTML_FILES: &[&str] = &["schema-report.html", "migration-report.html"];
 
+/// Recursively copies all files from `src` into `dst` (excluding `.git`),
+/// refusing if `dst` is equal to or nested inside `src`.
+pub fn copy_site_dir(src: &Path, dst: &Path) -> AppResult<usize> {
+    if !src.is_dir() {
+        return Err(AppError::InvalidDirectory {
+            path: src.to_path_buf(),
+        });
+    }
+
+    let src_canon = std::fs::canonicalize(src).map_err(|source| AppError::Io {
+        path: src.to_path_buf(),
+        source,
+    })?;
+
+    // Resolve destination path to guard against copying `src` into itself or a subdirectory of `src`.
+    let dst_abs = if dst.exists() {
+        std::fs::canonicalize(dst).map_err(|source| AppError::Io {
+            path: dst.to_path_buf(),
+            source,
+        })?
+    } else if dst.is_absolute() {
+        dst.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map_err(|source| AppError::Io {
+                path: dst.to_path_buf(),
+                source,
+            })?
+            .join(dst)
+    };
+
+    if dst_abs == src_canon || dst_abs.starts_with(&src_canon) {
+        return Err(AppError::InvalidConfig(format!(
+            "`--copy` destination '{}' cannot be inside or equal to source directory '{}'",
+            dst.display(),
+            src.display()
+        )));
+    }
+
+    std::fs::create_dir_all(dst).map_err(|source| AppError::Io {
+        path: dst.to_path_buf(),
+        source,
+    })?;
+
+    let mut copied_files = 0usize;
+    for entry in WalkDir::new(src)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| {
+            let name = e.file_name().to_string_lossy();
+            !(e.depth() > 0 && e.file_type().is_dir() && name == ".git")
+        })
+    {
+        let entry = entry.map_err(|err| AppError::InvalidConfig(err.to_string()))?;
+        let rel = entry.path().strip_prefix(src).unwrap_or(entry.path());
+        if rel.as_os_str().is_empty() {
+            continue;
+        }
+        let target_path = dst.join(rel);
+
+        if entry.file_type().is_dir() {
+            std::fs::create_dir_all(&target_path).map_err(|source| AppError::Io {
+                path: target_path,
+                source,
+            })?;
+        } else if entry.file_type().is_file() {
+            if let Some(parent) = target_path.parent() {
+                std::fs::create_dir_all(parent).map_err(|source| AppError::Io {
+                    path: parent.to_path_buf(),
+                    source,
+                })?;
+            }
+            std::fs::copy(entry.path(), &target_path).map_err(|source| AppError::Io {
+                path: target_path,
+                source,
+            })?;
+            copied_files += 1;
+        }
+    }
+
+    Ok(copied_files)
+}
+
 /// Walks `dir` for `.html` files and builds [`PageDocument`] entries.
 ///
 /// If `base_url` is `None`, attempts to auto-detect `source_url` from a `migration-report.json`

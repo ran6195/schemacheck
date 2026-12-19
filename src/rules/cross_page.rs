@@ -276,7 +276,7 @@ fn normalize_org_field(field: &str, raw: &str) -> String {
     }
 }
 
-fn is_staging_host(host: &str) -> bool {
+pub(crate) fn is_staging_host(host: &str) -> bool {
     let lower = host.to_ascii_lowercase();
     STAGING_MARKERS
         .iter()

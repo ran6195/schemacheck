@@ -1,0 +1,2466 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>schemacheck — Guida Utente &amp; Generatore Comandi</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-alt: #f0f3f6;
+      --border: #d8dee4;
+      --text: #1f2328;
+      --muted: #59636e;
+      --accent: #0969da;
+      --accent-hover: #0550ae;
+      --accent-soft: #ddf4ff;
+      --ok-bg: #dafbe1;
+      --ok-fg: #116329;
+      --warn-bg: #fff8c5;
+      --warn-fg: #7d4e00;
+      --err-bg: #ffebe9;
+      --err-fg: #cf222e;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+      --code-flag: #7dd3fc;
+      --code-val: #86efac;
+      --code-bin: #fcd34d;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+      --radius: 12px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0d1117;
+        --surface: #161b22;
+        --surface-alt: #1f2630;
+        --border: #30363d;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --accent: #58a6ff;
+        --accent-hover: #79c0ff;
+        --accent-soft: #12263f;
+        --ok-bg: #123320;
+        --ok-fg: #56d364;
+        --warn-bg: #3b2e0a;
+        --warn-fg: #e3b341;
+        --err-bg: #3d1419;
+        --err-fg: #ff7b72;
+        --code-bg: #090d13;
+        --code-fg: #e6edf3;
+        --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-alt: #1f2630;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-hover: #79c0ff;
+      --accent-soft: #12263f;
+      --ok-bg: #123320;
+      --ok-fg: #56d364;
+      --warn-bg: #3b2e0a;
+      --warn-fg: #e3b341;
+      --err-bg: #3d1419;
+      --err-fg: #ff7b72;
+      --code-bg: #090d13;
+      --code-fg: #e6edf3;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 1.5rem 1.15rem 4rem;
+    }
+
+    /* Header */
+    header.hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem 1.75rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+
+    .hero h1 {
+      margin: 0 0 0.35rem;
+      font-size: 1.65rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 74ch;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 0.18rem 0.6rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .badge-ok {
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+    }
+
+    .badge-warn {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+    }
+
+    .badge-err {
+      background: var(--err-bg);
+      color: var(--err-fg);
+    }
+
+    .nav-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1.1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .nav-pills a {
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 500;
+      color: var(--text);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 0.32rem 0.75rem;
+      border-radius: 999px;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .nav-pills a:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.42rem 0.75rem;
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent);
+    }
+
+    /* Cards & Sections */
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem 1.75rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+
+    section.card h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.3rem;
+    }
+
+    .section-sub {
+      margin: 0 0 1.25rem;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* Builder Layout */
+    .builder-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .builder-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+      margin-bottom: 1.15rem;
+    }
+
+    @media (max-width: 780px) {
+      .mode-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .mode-tab {
+      text-align: left;
+      padding: 0.65rem 0.8rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .mode-tab strong {
+      display: block;
+      font-size: 0.88rem;
+    }
+
+    .mode-tab span {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+    }
+
+    .mode-tab[aria-selected="true"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .mode-tab[aria-selected="true"] strong {
+      color: var(--accent);
+    }
+
+    /* Presets */
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .presets-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-right: 0.2rem;
+    }
+
+    .preset-btn {
+      font-size: 0.8rem;
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Form controls */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.9rem 1rem;
+    }
+
+    @media (max-width: 600px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 0.86rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .field .hint {
+      font-size: 0.79rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    input[type="number"],
+    input[type="search"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 0.52rem 0.72rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    textarea {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      resize: vertical;
+      min-height: 68px;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+      border-color: var(--accent);
+    }
+
+    .check-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      margin-top: 0.85rem;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      padding: 0.62rem 0.78rem;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--bg);
+      cursor: pointer;
+    }
+
+    .check-item:hover {
+      border-color: var(--accent);
+    }
+
+    .check-item input[type="checkbox"] {
+      margin-top: 0.22rem;
+      width: 1rem;
+      height: 1rem;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .check-item .check-title {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .check-item .check-desc {
+      display: block;
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-top: 0.1rem;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.25rem;
+    }
+
+    .chip-add {
+      font-size: 0.75rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 0.18rem 0.5rem;
+      border-radius: 6px;
+      border: 1px dashed var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .chip-add:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    details.advanced {
+      margin-top: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      background: var(--surface-alt);
+    }
+
+    details.advanced summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    details.advanced[open] summary {
+      margin-bottom: 0.85rem;
+    }
+
+    /* Output Sticky Panel */
+    .output-panel {
+      position: sticky;
+      top: 1rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem;
+    }
+
+    .output-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .output-toolbar select {
+      width: auto;
+      font-size: 0.8rem;
+      padding: 0.32rem 0.55rem;
+    }
+
+    .toggle-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .toggle-inline input {
+      accent-color: var(--accent);
+    }
+
+    .cmd-box {
+      background: var(--code-bg);
+      color: var(--code-fg);
+      border-radius: 10px;
+      padding: 1rem 1.05rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      line-height: 1.6;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0 0 0.85rem;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .tok-bin {
+      color: var(--code-bin);
+      font-weight: 600;
+    }
+
+    .tok-flag {
+      color: var(--code-flag);
+    }
+
+    .tok-val {
+      color: var(--code-val);
+    }
+
+    .output-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-bottom: 1rem;
+    }
+
+    .btn-primary {
+      flex: 1 1 160px;
+      padding: 0.58rem 0.95rem;
+      border-radius: 8px;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      padding: 0.58rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 500;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    .validation-msg {
+      padding: 0.55rem 0.75rem;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      font-size: 0.82rem;
+      margin-bottom: 0.85rem;
+      display: none;
+    }
+
+    .validation-msg.visible {
+      display: block;
+    }
+
+    .explain-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.85rem 1rem;
+    }
+
+    .explain-box h3 {
+      margin: 0 0 0.45rem;
+      font-size: 0.88rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .explain-box ul {
+      margin: 0;
+      padding-left: 1.15rem;
+      font-size: 0.85rem;
+    }
+
+    .explain-box li {
+      margin-bottom: 0.32rem;
+    }
+
+    .explain-box li:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Grids & Cards */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+
+    .feature-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.05rem 1.15rem;
+    }
+
+    .feature-card h3 {
+      margin: 0 0 0.4rem;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .feature-card p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+
+    .step-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.86rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .step-card h3 {
+      margin: 0 0 0.35rem;
+      font-size: 0.98rem;
+    }
+
+    .step-card p {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    /* Tables */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .filter-bar input {
+      flex: 1 1 240px;
+    }
+
+    .filter-bar select {
+      width: auto;
+      min-width: 180px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 0.62rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    thead th {
+      background: var(--surface-alt);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84em;
+      background: var(--surface-alt);
+      padding: 0.1rem 0.35rem;
+      border-radius: 5px;
+    }
+
+    /* FAQ */
+    .faq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .faq-list details {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.75rem 1rem;
+      background: var(--bg);
+    }
+
+    .faq-list summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.94rem;
+    }
+
+    .faq-list p {
+      margin: 0.55rem 0 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.84rem;
+      margin-top: 2rem;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <!-- HERO -->
+    <header class="hero">
+      <div class="hero-top">
+        <div>
+          <h1>
+            schemacheck
+            <span class="badge">v0.3.0</span>
+            <span class="badge badge-ok">100% Deterministico</span>
+            <span class="badge">Online &amp; Offline</span>
+          </h1>
+          <p>
+            Guida utente interattiva e generatore di riga di comando per l'audit di <strong>JSON-LD /
+              Schema.org</strong>
+            e della sua aderenza al contenuto reale delle pagine HTML (siti online, sitemap o cartelle statiche come
+            <code>joomla2static</code>, Astro e Hugo).
+          </p>
+        </div>
+        <button type="button" class="icon-btn" id="themeToggle" title="Cambia tema chiaro/scuro">
+          Tema: <span id="themeLabel">Auto</span>
+        </button>
+      </div>
+
+      <nav class="nav-pills" aria-label="Indice sezioni">
+        <a href="#generatore">Generatore comandi</a>
+        <a href="#primo-avvio">Primo avvio</a>
+        <a href="#workflow">Flusso di lavoro</a>
+        <a href="#valutazione">Valutazione &amp; Report</a>
+        <a href="#regole">Catalogo regole</a>
+        <a href="#config">File .schemacheck.toml</a>
+        <a href="#riferimento">Opzioni CLI</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+    </header>
+
+    <!-- GENERATORE COMANDI -->
+    <section class="card" id="generatore">
+      <h2>Generatore interattivo di riga di comando</h2>
+      <p class="section-sub">
+        Scegli la modalità operativa, compila i parametri e copia il comando pronto per terminale o CI.
+      </p>
+
+      <div class="builder-layout">
+        <!-- COLONNA SINISTRA: CONTROLLI -->
+        <div>
+          <div class="mode-tabs" role="tablist" aria-label="Modalità di audit">
+            <button type="button" class="mode-tab" role="tab" data-mode="offline" aria-selected="true">
+              <strong>1. Cartella offline</strong>
+              <span>Audit su --dir (joomla2static, dist)</span>
+            </button>
+            <button type="button" class="mode-tab" role="tab" data-mode="single" aria-selected="false">
+              <strong>2. Singola pagina</strong>
+              <span>Verifica rapida di 1 URL online</span>
+            </button>
+            <button type="button" class="mode-tab" role="tab" data-mode="crawl" aria-selected="false">
+              <strong>3. Crawl sito online</strong>
+              <span>Scansione same-site (--crawl)</span>
+            </button>
+            <button type="button" class="mode-tab" role="tab" data-mode="sitemap" aria-selected="false">
+              <strong>4. Da XML Sitemap</strong>
+              <span>Audit di tutte le URL in sitemap</span>
+            </button>
+            <button type="button" class="mode-tab" role="tab" data-mode="diff" aria-selected="false">
+              <strong>5. Confronto Diff</strong>
+              <span>Prima vs dopo (solo regressioni)</span>
+            </button>
+          </div>
+
+          <!-- PANNELLO: OFFLINE DIR -->
+          <div id="panel-offline">
+            <div class="presets">
+              <span class="presets-label">Preset:</span>
+              <button type="button" class="preset-btn" data-offline-preset="full">Audit completo + asset</button>
+              <button type="button" class="preset-btn" data-offline-preset="fixdry">Anteprima fix (--fix
+                --dry-run)</button>
+              <button type="button" class="preset-btn" data-offline-preset="ci">CI rigorosa (--fail-on error)</button>
+              <button type="button" class="preset-btn" data-offline-preset="json">Output JSON per script</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="offDir">Cartella statica (<code>--dir</code>)</label>
+                <input type="text" id="offDir" value="./dist" placeholder="../rustget/miosito">
+                <span class="hint">Cartella contenente i file <code>.html</code> da analizzare offline.</span>
+              </div>
+              <div class="field">
+                <label for="offBaseUrl">Base URL pubblico (<code>--base-url</code>, opzionale)</label>
+                <input type="url" id="offBaseUrl" placeholder="https://www.esempio.it">
+                <span class="hint">Se vuoto, viene auto-rilevato da <code>migration-report.json</code>,
+                  <code>canonical</code> o <code>WebSite.url</code>.</span>
+              </div>
+              <div class="field full">
+                <label for="offCopyDir">Copia in nuova cartella prima di modificare (<code>--copy</code>,
+                  opzionale)</label>
+                <input type="text" id="offCopyDir" placeholder="./dist-fixed">
+                <span class="hint">Clona l'intera cartella sorgente in una nuova cartella e applica <code>--fix</code>
+                  solo sulla copia, senza toccare l'originale.</span>
+              </div>
+              <div class="field">
+                <label for="offReportDir">Cartella report (<code>--output-report</code>)</label>
+                <input type="text" id="offReportDir" value="./reports" placeholder="./reports">
+                <span class="hint">Genera <code>schema-report.json</code> e <code>schema-report.html</code>.</span>
+              </div>
+              <div class="field">
+                <label for="offFailOn">Soglia exit code CI (<code>--fail-on</code>)</label>
+                <select id="offFailOn">
+                  <option value="never" selected>never (esce sempre 0)</option>
+                  <option value="error">error (esce 1 se ci sono errori)</option>
+                  <option value="warning">warning (esce 1 se errori o warning)</option>
+                </select>
+              </div>
+            </div>
+            <div class="check-list">
+              <label class="check-item">
+                <input type="checkbox" id="offCheckAssets" checked>
+                <span>
+                  <span class="check-title">Verifica esistenza immagini e logo su disco
+                    (<code>--check-assets</code>)</span>
+                  <span class="check-desc">Segnala con <code>ASSET_BROKEN</code> le risorse
+                    <code>image</code>/<code>logo</code> mancanti nella cartella statica.</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="offCheckLlms">
+                <span>
+                  <span class="check-title">Verifica <code>/llms.txt</code> e <code>/llms-full.txt</code>
+                    (<code>--check-llms-txt</code>)</span>
+                  <span class="check-desc">Controlla formato <code>llmstxt.org</code>, link locali, copertura pagine e
+                    coerenza con HTML/JSON-LD.</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="offSuggestLlms">
+                <span>
+                  <span class="check-title">Genera bozza <code>/llms.txt</code> suggerita
+                    (<code>--suggest-llms-txt</code>)</span>
+                  <span class="check-desc">Crea un file <code>llms.txt</code> pronto all'uso dai metadati HTML/JSON-LD e
+                    lo incorpora nel report HTML.</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="offFix">
+                <span>
+                  <span class="check-title">Applica correzioni chirurgiche JSON-LD su disco (<code>--fix</code>)</span>
+                  <span class="check-desc">Converte URL relativi in assoluti, aggiorna <code>http://schema.org</code>,
+                    compila <code>inLanguage</code>, <code>publisher</code>, <code>description</code> e date da metadati
+                    HTML preservando il resto dell'HTML byte per byte.</span>
+                </span>
+              </label>
+              <label class="check-item" id="offDryRunWrap">
+                <input type="checkbox" id="offDryRun" checked>
+                <span>
+                  <span class="check-title">Solo anteprima senza scrivere file (<code>--dry-run</code>)</span>
+                  <span class="check-desc">Mostra tutte le modifiche che <code>--fix</code> applicherebbe senza toccare
+                    nessun file.</span>
+                </span>
+              </label>
+              <label class="check-item" id="offFixFaqWrap">
+                <input type="checkbox" id="offFixHiddenFaq">
+                <span>
+                  <span class="check-title">Rimuovi anche FAQ vuote o nascoste (<code>--fix-hidden-faq</code>)</span>
+                  <span class="check-desc">Elimina le <code>Question</code> non visibili nel testo HTML (e il blocco
+                    <code>FAQPage</code> se resta vuoto).</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="offFormatJson">
+                <span>
+                  <span class="check-title">Stampa report JSON puro su stdout (<code>--format json</code>)</span>
+                  <span class="check-desc">Comodo per pipeline CI o elaborazione con <code>jq</code>.</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- PANNELLO: SINGLE URL -->
+          <div id="panel-single" class="hidden">
+            <div class="form-grid">
+              <div class="field full">
+                <label for="singleUrl">URL della pagina (<code>--url</code>)</label>
+                <input type="url" id="singleUrl" value="https://www.esempio.it/contatti/"
+                  placeholder="https://www.esempio.it/pagina/">
+                <span class="hint">Scarica e verifica solo questa pagina senza seguire link interni.</span>
+              </div>
+              <div class="field">
+                <label for="singleReportDir">Cartella report (<code>--output-report</code>, opzionale)</label>
+                <input type="text" id="singleReportDir" placeholder="./reports">
+              </div>
+              <div class="field">
+                <label for="singleFormat">Formato stdout (<code>--format</code>)</label>
+                <select id="singleFormat">
+                  <option value="text" selected>text (riepilogo leggibile)</option>
+                  <option value="json">json (JSON completo su stdout)</option>
+                </select>
+              </div>
+            </div>
+            <div class="check-list">
+              <label class="check-item">
+                <input type="checkbox" id="singleCheckAssets" checked>
+                <span>
+                  <span class="check-title">Verifica raggiungibilità HTTP di immagini/logo
+                    (<code>--check-assets</code>)</span>
+                  <span class="check-desc">Invia richieste <code>HEAD</code> (con fallback <code>GET</code> ranged)
+                    sugli URL di <code>image</code> e <code>logo</code>.</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="singleCheckLlms">
+                <span>
+                  <span class="check-title">Verifica <code>/llms.txt</code> e <code>/llms-full.txt</code>
+                    (<code>--check-llms-txt</code>)</span>
+                  <span class="check-desc">Controlla esistenza, formato, link HTTP e identità di
+                    <code>/llms.txt</code> sul dominio.</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="singleSuggestLlms">
+                <span>
+                  <span class="check-title">Genera bozza <code>/llms.txt</code> (<code>--suggest-llms-txt</code>)</span>
+                  <span class="check-desc">Produce uno scheletro iniziale di <code>llms.txt</code> dalla pagina
+                    analizzata.</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- PANNELLO: CRAWL ONLINE -->
+          <div id="panel-crawl" class="hidden">
+            <div class="presets">
+              <span class="presets-label">Preset:</span>
+              <button type="button" class="preset-btn" data-crawl-preset="standard">Crawl standard + sitemap</button>
+              <button type="button" class="preset-btn" data-crawl-preset="polite">Server lento / prudente</button>
+              <button type="button" class="preset-btn" data-crawl-preset="quick">Test rapido (20 pagine)</button>
+            </div>
+            <div class="form-grid">
+              <div class="field full">
+                <label for="crawlUrl">URL di partenza (<code>--url</code> + <code>--crawl</code>)</label>
+                <input type="url" id="crawlUrl" value="https://www.esempio.it/" placeholder="https://www.esempio.it/">
+              </div>
+              <div class="field full">
+                <label for="crawlSitemap">Sitemap seed opzionale (<code>--sitemap</code>)</label>
+                <input type="url" id="crawlSitemap" placeholder="https://www.esempio.it/sitemap.xml">
+                <span class="hint">Aiuta a scoprire anche pagine poco linkate dalla home.</span>
+              </div>
+              <div class="field">
+                <label for="crawlMaxPages">Limite pagine (<code>--max-pages</code>)</label>
+                <input type="number" id="crawlMaxPages" min="1" value="200" placeholder="Illimitato">
+              </div>
+              <div class="field">
+                <label for="crawlReportDir">Cartella report (<code>--output-report</code>)</label>
+                <input type="text" id="crawlReportDir" value="./reports">
+              </div>
+              <div class="field">
+                <label for="crawlConcurrency">Concorrenza (<code>--concurrency</code>)</label>
+                <input type="number" id="crawlConcurrency" min="1" max="32" value="4">
+              </div>
+              <div class="field">
+                <label for="crawlDelay">Pausa tra richieste ms (<code>--delay-ms</code>)</label>
+                <input type="number" id="crawlDelay" min="0" value="0">
+              </div>
+            </div>
+            <div class="check-list">
+              <label class="check-item">
+                <input type="checkbox" id="crawlCheckAssets" checked>
+                <span>
+                  <span class="check-title">Verifica asset online con cache deduplicata
+                    (<code>--check-assets</code>)</span>
+                  <span class="check-desc">Controlla ogni URL di <code>image</code>/<code>logo</code> una sola volta
+                    anche se ripetuto su molte pagine.</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="crawlCheckLlms">
+                <span>
+                  <span class="check-title">Audit completo <code>/llms.txt</code> e <code>/llms-full.txt</code>
+                    (<code>--check-llms-txt</code>)</span>
+                  <span class="check-desc">Verifica formato, link HTTP (inclusi file <code>.md</code>), copertura del
+                    sito e coerenza con HTML e JSON-LD.</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="crawlSuggestLlms">
+                <span>
+                  <span class="check-title">Genera bozza <code>/llms.txt</code> pronta all'uso
+                    (<code>--suggest-llms-txt</code>)</span>
+                  <span class="check-desc">Sintetizza automaticamente un <code>llms.txt</code> raggruppato per sezioni
+                    e tipi Schema.org.</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- PANNELLO: SITEMAP ONLY -->
+          <div id="panel-sitemap" class="hidden">
+            <div class="form-grid">
+              <div class="field full">
+                <label for="smUrl">URL XML Sitemap / Sitemapindex (<code>--sitemap</code>)</label>
+                <input type="url" id="smUrl" value="https://www.esempio.it/sitemap.xml"
+                  placeholder="https://www.esempio.it/sitemap_index.xml">
+                <span class="hint">Supporta automaticamente anche sitemap annidate
+                  (<code>&lt;sitemapindex&gt;</code>).</span>
+              </div>
+              <div class="field">
+                <label for="smReportDir">Cartella report (<code>--output-report</code>)</label>
+                <input type="text" id="smReportDir" value="./reports">
+              </div>
+              <div class="field">
+                <label for="smMaxPages">Limite pagine (<code>--max-pages</code>, opzionale)</label>
+                <input type="number" id="smMaxPages" min="1" placeholder="Tutte le URL">
+              </div>
+              <div class="field">
+                <label for="smConcurrency">Concorrenza (<code>--concurrency</code>)</label>
+                <input type="number" id="smConcurrency" min="1" max="32" value="4">
+              </div>
+              <div class="field">
+                <label for="smDelay">Pausa ms (<code>--delay-ms</code>)</label>
+                <input type="number" id="smDelay" min="0" value="0">
+              </div>
+            </div>
+            <div class="check-list">
+              <label class="check-item">
+                <input type="checkbox" id="smCheckAssets" checked>
+                <span>
+                  <span class="check-title">Verifica asset <code>image</code>/<code>logo</code>
+                    (<code>--check-assets</code>)</span>
+                  <span class="check-desc">Controlla che tutte le immagini dichiarate nel JSON-LD rispondano con HTTP
+                    200.</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="smCheckLlms">
+                <span>
+                  <span class="check-title">Audit <code>/llms.txt</code> e <code>/llms-full.txt</code>
+                    (<code>--check-llms-txt</code>)</span>
+                  <span class="check-desc">Verifica formato, link, copertura rispetto alla sitemap e coerenza
+                    HTML/JSON-LD.</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="smSuggestLlms">
+                <span>
+                  <span class="check-title">Genera bozza <code>/llms.txt</code>
+                    (<code>--suggest-llms-txt</code>)</span>
+                  <span class="check-desc">Esporta una bozza <code>llms.txt</code> ordinata dalle pagine della
+                    sitemap.</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- PANNELLO: DIFF -->
+          <div id="panel-diff" class="hidden">
+            <div class="form-grid">
+              <div class="field full">
+                <label for="diffBefore">Report baseline — prima delle modifiche</label>
+                <input type="text" id="diffBefore" value="./reports-prima/schema-report.json"
+                  placeholder="./prima/schema-report.json">
+              </div>
+              <div class="field full">
+                <label for="diffAfter">Report aggiornato — dopo le modifiche</label>
+                <input type="text" id="diffAfter" value="./reports/schema-report.json"
+                  placeholder="./dopo/schema-report.json">
+                <span class="hint">Le pagine sono confrontate per path normalizzato: puoi confrontare anche un report
+                  online con uno offline.</span>
+              </div>
+              <div class="field">
+                <label for="diffFailOn">Fallisci solo su nuove regressioni (<code>--fail-on</code>)</label>
+                <select id="diffFailOn">
+                  <option value="error" selected>error (fallisce solo su nuovi errori)</option>
+                  <option value="warning">warning (nuovi errori o warning)</option>
+                  <option value="never">never (solo informativo)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="diffFormat">Formato output (<code>--format</code>)</label>
+                <select id="diffFormat">
+                  <option value="text" selected>text (riepilogo leggibile)</option>
+                  <option value="json">json (diff JSON su stdout)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- OPZIONI AVANZATE CONDIVISE (per modalità audit) -->
+          <details class="advanced" id="advancedBox">
+            <summary>Opzioni avanzate (esclusioni, regole ignorate, config TOML, timeout)</summary>
+            <div class="form-grid">
+              <div class="field full">
+                <label for="advIgnoreRules">Regole da ignorare (<code>--ignore-rule</code>, una per riga)</label>
+                <textarea id="advIgnoreRules" placeholder="Es: SCHEMA_RECOMMENDED_FIELD"></textarea>
+                <div class="chip-row">
+                  <button type="button" class="chip-add" data-add-ignore="SCHEMA_RECOMMENDED_FIELD">+
+                    SCHEMA_RECOMMENDED_FIELD</button>
+                  <button type="button" class="chip-add" data-add-ignore="JSONLD_CONTEXT_HTTP">+
+                    JSONLD_CONTEXT_HTTP</button>
+                  <button type="button" class="chip-add" data-add-ignore="MATCH_DESCRIPTION">+
+                    MATCH_DESCRIPTION</button>
+                </div>
+              </div>
+              <div class="field full">
+                <label for="advExcludes">Regex URL/path da escludere (<code>--exclude</code>, una per riga)</label>
+                <textarea id="advExcludes" placeholder="Es: ^/archivio/"></textarea>
+                <div class="chip-row">
+                  <button type="button" class="chip-add" data-add-exclude="/wp-admin">+ /wp-admin</button>
+                  <button type="button" class="chip-add" data-add-exclude="\?page=">+ \?page=</button>
+                  <button type="button" class="chip-add" data-add-exclude="/tag/">+ /tag/</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="advConfigPath">File config esplicito (<code>--config</code>)</label>
+                <input type="text" id="advConfigPath" placeholder=".schemacheck.toml">
+              </div>
+              <div class="field">
+                <label for="advTimeout">Timeout HTTP secondi (<code>--timeout</code>)</label>
+                <input type="number" id="advTimeout" min="1" placeholder="20 (default)">
+              </div>
+            </div>
+            <div class="check-list">
+              <label class="check-item">
+                <input type="checkbox" id="advNoConfig">
+                <span>
+                  <span class="check-title">Ignora file <code>.schemacheck.toml</code> locali
+                    (<code>--no-config</code>)</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="advQuiet">
+                <span>
+                  <span class="check-title">Sopprimi l'output a terminale (<code>--quiet</code>)</span>
+                  <span class="check-desc">Ideale con <code>--output-report</code> o in script CI (nessun testo su
+                    stdout).</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="advNoProgress">
+                <span>
+                  <span class="check-title">Disattiva barra di avanzamento (<code>--no-progress</code>)</span>
+                </span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="advVerbose">
+                <span>
+                  <span class="check-title">Log di debug dettagliati (<code>--verbose</code>)</span>
+                </span>
+              </label>
+            </div>
+          </details>
+        </div>
+
+        <!-- COLONNA DESTRA: OUTPUT COMANDO -->
+        <aside class="output-panel" aria-label="Comando generato">
+          <div class="output-toolbar">
+            <select id="shellPlatform" aria-label="Piattaforma e formato eseguibile">
+              <option value="installed" selected>Installato nel PATH (schemacheck)</option>
+              <option value="unix">macOS / Linux (./schemacheck)</option>
+              <option value="win">Windows PowerShell (.\schemacheck.exe)</option>
+              <option value="cargo">Da sorgenti (cargo run --release --)</option>
+            </select>
+            <label class="toggle-inline">
+              <input type="checkbox" id="multiLine" checked>
+              Multi-riga leggibile
+            </label>
+          </div>
+
+          <div class="validation-msg" id="validationMsg" role="alert"></div>
+
+          <pre class="cmd-box" id="cmdOutput" aria-live="polite"></pre>
+
+          <div class="output-actions">
+            <button type="button" class="btn-primary" id="copyBtn">Copia comando</button>
+            <button type="button" class="btn-secondary" id="resetBtn">Ripristina</button>
+          </div>
+
+          <div class="explain-box">
+            <h3>Cosa farà questo comando</h3>
+            <ul id="explainList"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- PRIMO AVVIO -->
+    <section class="card" id="primo-avvio">
+      <h2>Installazione e primo avvio (macOS, Windows, Linux)</h2>
+      <p class="section-sub">
+        Puoi installare <code>schemacheck</code> da sorgenti con Cargo oppure scaricare l'eseguibile pronto dalla
+        sezione
+        <strong>GitHub Releases</strong>.
+      </p>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <h3>Installazione con Cargo (consigliata)</h3>
+          <p>Dalla cartella del repository:<br>
+            <code>cargo install --path .</code><br>
+            Installa il binario ottimizzato in <code>~/.cargo/bin/schemacheck</code> rendendolo disponibile da qualsiasi
+            cartella.
+            Verifica con <code>schemacheck --version</code>.
+          </p>
+        </article>
+
+        <article class="feature-card">
+          <h3>macOS (Gatekeeper)</h3>
+          <p>Se scarichi lo ZIP/tar.gz da GitHub Releases e macOS mostra l'avviso di sicurezza:<br>
+            <code>xattr -d com.apple.quarantine ./schemacheck &amp;&amp; chmod +x ./schemacheck</code><br>
+            In alternativa: <strong>Impostazioni di Sistema → Privacy e sicurezza → Apri comunque</strong>.
+          </p>
+        </article>
+
+        <article class="feature-card">
+          <h3>Windows (SmartScreen) &amp; Linux</h3>
+          <p><strong>Windows:</strong> clicca <em>Ulteriori informazioni → Esegui comunque</em> oppure in
+            PowerShell:<br>
+            <code>Unblock-File .\schemacheck.exe</code><br>
+            <strong>Linux:</strong> <code>chmod +x ./schemacheck</code>.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- FLUSSO DI LAVORO -->
+    <section class="card" id="workflow">
+      <h2>Flusso di lavoro consigliato</h2>
+      <p class="section-sub">Quattro passaggi per diagnosticare, prioritizzare e validare le correzioni JSON-LD senza
+        regressioni.</p>
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <h3>Esegui l'audit iniziale</h3>
+          <p>Lancia <code>schemacheck --dir ./dist --check-assets --output-report ./reports-prima</code> (oppure
+            <code>--url ... --crawl</code>) per ottenere la fotografia completa.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <h3>Leggi la Valutazione di sintesi</h3>
+          <p>Apri <code>schema-report.html</code>: guarda voto e pilastri, poi clicca gli <strong>Interventi
+              prioritari</strong> marcati <code>Template</code> — risolvono spesso l'80% dei problemi in un colpo solo.
+          </p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <h3>Applica fix e config</h3>
+          <p>Correggi il template/CMS, sistema gli asset mancanti e salva eventuali eccezioni di progetto in
+            <code>.schemacheck.toml</code>.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">4</div>
+          <h3>Verifica con <code>diff</code></h3>
+          <p>Rilancia l'audit e confronta con <code>schemacheck diff prima.json dopo.json --fail-on error</code> per
+            confermare i fix e bloccare in CI eventuali nuove regressioni.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VALUTAZIONE & REPORT -->
+    <section class="card" id="valutazione">
+      <h2>Come leggere la Valutazione di sintesi e il Report HTML</h2>
+      <p class="section-sub">
+        Ogni esecuzione produce una valutazione deterministica <code>0–100</code> (voto <code>A–F</code>) visibile a
+        terminale,
+        in <code>schema-report.json</code> e nella card principale di <code>schema-report.html</code>.
+      </p>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <h3>I 4 pilastri del punteggio</h3>
+          <p>
+            <strong>Copertura JSON-LD (20%)</strong>: % di pagine auditate con almeno un blocco JSON-LD.<br>
+            <strong>Sintassi &amp; Grafo (25%)</strong>: JSON valido, <code>@context</code>, <code>@type</code>,
+            <code>@id</code>, URL e date.<br>
+            <strong>Completezza Schema.org (25%)</strong>: campi obbligatori/raccomandati per i profili supportati.<br>
+            <strong>Aderenza &amp; Coerenza (30%)</strong>: coerenza JSON-LD ↔ HTML, asset esistenti e regole
+            cross-page.
+          </p>
+        </article>
+        <article class="feature-card">
+          <h3>Template vs Puntuale vs Cross-page</h3>
+          <p>
+            I problemi che ricorrono su almeno 3 pagine e &ge;25% del sito vengono classificati come
+            <strong>Template</strong>
+            (fix centralizzato), quelli su poche pagine come <strong>Puntuale</strong>, e i conflitti tra pagine diverse
+            come <strong>Cross-page</strong>.
+          </p>
+        </article>
+        <article class="feature-card">
+          <h3>Vista "Per regola" e "Per pagina"</h3>
+          <p>
+            Sui siti con più di 10 pagine <code>schema-report.html</code> si apre automaticamente nella vista
+            <strong>Per regola</strong>
+            (raggruppata), così vedi 1 card per pattern invece di decine di pagine ripetute. Include chip cliccabili,
+            filtri combinati
+            ed export <strong>CSV / JSON</strong>.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- CATALOGO REGOLE -->
+    <section class="card" id="regole">
+      <h2>Catalogo completo delle regole deterministiche</h2>
+      <p class="section-sub">Filtra per categoria o cerca un codice regola per verificare cosa controlla e la severità
+        predefinita.</p>
+
+      <div class="filter-bar">
+        <input type="search" id="ruleSearch"
+          placeholder="Cerca codice regola o descrizione (es. FAQ, ASSET, URL, Article)...">
+        <select id="ruleCatFilter">
+          <option value="all">Tutte le categorie</option>
+          <option value="syntax">Gruppo A — Sintassi &amp; Grafo</option>
+          <option value="schema-type">Gruppo B — Profili Schema.org</option>
+          <option value="adherence">Gruppo C — Aderenza HTML</option>
+          <option value="cross-page">Gruppo D — Coerenza Cross-Page</option>
+          <option value="llms-txt">Gruppo E — Audit /llms.txt</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table id="rulesTable">
+          <thead>
+            <tr>
+              <th>Codice</th>
+              <th>Categoria</th>
+              <th>Severità</th>
+              <th>Cosa controlla</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-cat="syntax">
+              <td><code>JSONLD_MISSING</code></td>
+              <td>Sintassi</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>Nessun blocco <code>&lt;script type="application/ld+json"&gt;</code> nella pagina.</td>
+            </tr>
+            <tr data-cat="syntax">
+              <td><code>JSONLD_SYNTAX_ERROR</code></td>
+              <td>Sintassi</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>JSON malformato con indicazione esatta di riga e colonna.</td>
+            </tr>
+            <tr data-cat="syntax">
+              <td><code>JSONLD_CONTEXT_INVALID</code></td>
+              <td>Sintassi</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td><code>@context</code> mancante o non riferito a <code>schema.org</code>.</td>
+            </tr>
+            <tr data-cat="syntax">
+              <td><code>JSONLD_CONTEXT_HTTP</code></td>
+              <td>Sintassi</td>
+              <td><span class="badge">info</span></td>
+              <td><code>@context</code> usa <code>http://schema.org</code> invece di <code>https://schema.org</code>.
+              </td>
+            </tr>
+            <tr data-cat="syntax">
+              <td><code>JSONLD_TYPE_MISSING</code></td>
+              <td>Sintassi</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>Nodo top-level o in <code>@graph</code> privo di <code>@type</code>.</td>
+            </tr>
+            <tr data-cat="syntax">
+              <td><code>GRAPH_DANGLING_ID</code></td>
+              <td>Sintassi</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>Riferimento <code>{"@id": "..."}</code> senza nodo corrispondente nel JSON-LD della pagina.</td>
+            </tr>
+            <tr data-cat="syntax">
+              <td><code>FIELD_INVALID_URL</code></td>
+              <td>Sintassi</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>Proprietà URL (<code>url</code>, <code>image</code>, <code>logo</code>, <code>sameAs</code>,
+                <code>item</code>...) relativa o malformata.</td>
+            </tr>
+            <tr data-cat="syntax">
+              <td><code>FIELD_INVALID_DATE</code></td>
+              <td>Sintassi</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>Data (<code>datePublished</code>, <code>dateModified</code>, <code>startDate</code>,
+                <code>uploadDate</code>...) non ISO-8601.</td>
+            </tr>
+            <tr data-cat="syntax">
+              <td><code>FIELD_DATE_ORDER</code></td>
+              <td>Sintassi</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td><code>dateModified</code> precedente a <code>datePublished</code>.</td>
+            </tr>
+            <tr data-cat="syntax">
+              <td><code>DUPLICATE_SCHEMA_TYPE</code></td>
+              <td>Sintassi</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>Dichiarazioni duplicate sulla stessa pagina di tipi singleton (<code>FAQPage</code>,
+                <code>WebSite</code>, <code>WebPage</code>, <code>BreadcrumbList</code>).</td>
+            </tr>
+
+            <tr data-cat="schema-type">
+              <td><code>SCHEMA_REQUIRED_FIELD</code></td>
+              <td>Schema.org</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>Campi obbligatori mancanti per <code>WebSite</code>, <code>WebPage</code>,
+                <code>Organization</code>/<code>LocalBusiness</code> (inclusi <code>*Store</code>),
+                <code>Article</code>, <code>BreadcrumbList</code>, <code>FAQPage</code>, <code>Product</code>,
+                <code>Offer</code> (esclusi cataloghi servizi <code>OfferCatalog</code>), <code>Event</code>,
+                <code>VideoObject</code>, <code>Review</code>, <code>AggregateRating</code>, <code>Person</code>,
+                <code>Service</code>.</td>
+            </tr>
+            <tr data-cat="schema-type">
+              <td><code>SCHEMA_RECOMMENDED_FIELD</code></td>
+              <td>Schema.org</td>
+              <td><span class="badge badge-warn">warning / info</span></td>
+              <td>Proprietà raccomandate mancanti (es. <code>image</code>, <code>dateModified</code>,
+                <code>publisher</code>, <code>logo</code>, <code>inLanguage</code>).</td>
+            </tr>
+            <tr data-cat="schema-type">
+              <td><code>SCHEMA_HEADLINE_TOO_LONG</code></td>
+              <td>Schema.org</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td><code>headline</code> di un <code>Article</code> oltre i 110 caratteri consigliati da Google.</td>
+            </tr>
+            <tr data-cat="schema-type">
+              <td><code>SCHEMA_BREADCRUMB_POSITION</code></td>
+              <td>Schema.org</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>Numerazione <code>position</code> non sequenziale (<code>1, 2, 3...</code>) in
+                <code>BreadcrumbList</code>.</td>
+            </tr>
+
+            <tr data-cat="adherence">
+              <td><code>MATCH_URL_CANONICAL</code></td>
+              <td>Aderenza</td>
+              <td><span class="badge badge-err">error / warn</span></td>
+              <td><code>WebPage.url</code> o <code>Article.mainEntityOfPage</code> divergente da
+                <code>&lt;link rel="canonical"&gt;</code> o dall'URL della pagina.</td>
+            </tr>
+            <tr data-cat="adherence">
+              <td><code>MATCH_HEADLINE</code></td>
+              <td>Aderenza</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td><code>headline</code>/<code>name</code> non coerente con <code>&lt;h1&gt;</code>,
+                <code>&lt;title&gt;</code> o <code>og:title</code> (con decodifica automatica delle entità HTML).</td>
+            </tr>
+            <tr data-cat="adherence">
+              <td><code>MATCH_DESCRIPTION</code></td>
+              <td>Aderenza</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td><code>description</code> non coerente con <code>meta description</code>, <code>og:description</code>
+                né con il testo visibile.</td>
+            </tr>
+            <tr data-cat="adherence">
+              <td><code>MATCH_IMAGE</code></td>
+              <td>Aderenza</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>Immagine dichiarata in JSON-LD non presente in alcun <code>&lt;img&gt;</code> della pagina né in
+                <code>og:image</code>.</td>
+            </tr>
+            <tr data-cat="adherence">
+              <td><code>MATCH_FAQ_VISIBLE</code></td>
+              <td>Aderenza</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>Domanda o risposta di <code>FAQPage</code> non presente nel testo visibile HTML (violazione linee
+                guida Google).</td>
+            </tr>
+            <tr data-cat="adherence">
+              <td><code>MATCH_BREADCRUMB_DOM</code></td>
+              <td>Aderenza</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td><code>BreadcrumbList</code> JSON-LD divergente dal breadcrumb effettivamente reso nel DOM HTML.</td>
+            </tr>
+            <tr data-cat="adherence">
+              <td><code>MATCH_CONTACT_VISIBLE</code></td>
+              <td>Aderenza</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td><code>telephone</code>, <code>email</code>, <code>vatID</code> o <code>taxID</code> di
+                <code>Organization</code>/<code>LocalBusiness</code> non visibili nella pagina.</td>
+            </tr>
+            <tr data-cat="adherence">
+              <td><code>MATCH_PRICE_VISIBLE</code></td>
+              <td>Aderenza</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td><code>Offer.price</code> non rilevato nel testo visibile della pagina (supporta separatore punto e
+                virgola).</td>
+            </tr>
+            <tr data-cat="adherence">
+              <td><code>MATCH_LANGUAGE</code></td>
+              <td>Aderenza</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td><code>inLanguage</code> (es. <code>en-US</code>) divergente da <code>&lt;html lang="it"&gt;</code>.
+              </td>
+            </tr>
+            <tr data-cat="adherence">
+              <td><code>MATCH_DATE_VISIBLE</code></td>
+              <td>Aderenza</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td><code>datePublished</code>/<code>dateModified</code> divergente da
+                <code>article:published_time</code>, <code>article:modified_time</code> o
+                <code>&lt;time datetime&gt;</code>.</td>
+            </tr>
+            <tr data-cat="adherence">
+              <td><code>ASSET_BROKEN</code></td>
+              <td>Aderenza</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>(Con <code>--check-assets</code>) Risorsa <code>image</code>/<code>logo</code> mancante su disco in
+                <code>--dir</code> o HTTP non-2xx online.</td>
+            </tr>
+
+            <tr data-cat="cross-page">
+              <td><code>SITE_ORG_CONFLICT</code></td>
+              <td>Cross-Page</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>Telefono, email, P.IVA o URL dell'<code>Organization</code>/<code>LocalBusiness</code> discordanti tra
+                pagine diverse dello stesso sito.</td>
+            </tr>
+            <tr data-cat="cross-page">
+              <td><code>SITE_FOREIGN_DOMAIN</code></td>
+              <td>Cross-Page</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>Domini estranei o di staging (<code>localhost</code>, <code>staging.*</code>,
+                <code>.netlify.app</code>, <code>.vercel.app</code>...) rimasti nel JSON-LD.</td>
+            </tr>
+
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_TXT_MISSING</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>(Con <code>--check-llms-txt</code>) File <code>/llms.txt</code> assente o non raggiungibile.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_TXT_SOFT_404</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td><code>/llms.txt</code> risponde 200 OK ma con contenuto HTML (soft-404 / fallback SPA) invece di Markdown.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_TXT_EMPTY</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>File <code>/llms.txt</code> presente ma vuoto.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_TXT_MISSING_H1</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>Intestazione obbligatoria <code># H1</code> mancante in apertura (o duplicata).</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_TXT_MISSING_SUMMARY</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-info">info</span></td>
+              <td>Manca la sintesi in blockquote <code>&gt; ...</code> subito sotto il titolo H1.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_TXT_SYNTAX</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>Link Markdown malformati, URL non validi, sezioni <code>##</code> vuote o testo prima dell'H1.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_TXT_TOO_LARGE</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>File oltre la soglia consigliata (default 50 KB, configurabile in <code>[llms_txt].max_bytes</code>).</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_LINK_BROKEN</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>URL dichiarato in <code>/llms.txt</code> inesistente (file mancante in <code>--dir</code> o HTTP non-2xx online).</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_LINK_FOREIGN_DOMAIN</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>Link in <code>/llms.txt</code> verso domini di staging/sviluppo (<code>localhost</code>, <code>staging.*</code>, ecc.).</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_LINK_DUPLICATE</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-info">info</span></td>
+              <td>Stessa URL normalizzata ripetuta più volte in <code>/llms.txt</code>.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_LINK_NOINDEX</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>Link in <code>/llms.txt</code> che punta a una pagina <code>noindex</code> o <code>meta-refresh</code> redirect.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_LINK_NON_CANONICAL</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>URL in <code>/llms.txt</code> divergente dal <code>&lt;link rel="canonical"&gt;</code> della pagina.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_COVERAGE_GAP</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-info">info</span></td>
+              <td>Pagine strutturali chiave del sito (homepage, <code>Service</code>, <code>Product</code>, <code>FAQPage</code>, sezioni di 1° livello) assenti da <code>/llms.txt</code>.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_IDENTITY_MISMATCH</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>Titolo <code># H1</code> di <code>/llms.txt</code> incoerente con <code>WebSite.name</code>, <code>Organization.name</code>, <code>og:site_name</code> o titolo homepage.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_LINK_TITLE_MISMATCH</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>Testo <code>[Titolo](url)</code> in <code>/llms.txt</code> divergente da <code>&lt;h1&gt;</code>, <code>&lt;title&gt;</code> o <code>headline</code>/<code>name</code> JSON-LD della pagina.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_LINK_DESC_MISSING</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-info">info</span></td>
+              <td>Link in <code>/llms.txt</code> privo della breve descrizione <code>: ...</code> dopo l'URL.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_LINK_DESC_MISMATCH</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-info">info</span></td>
+              <td>Descrizione accanto al link con bassa sovrapposizione con <code>meta description</code>, JSON-LD e testo visibile.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_MD_VERSION_BROKEN</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td>Risorsa <code>.md</code> collegata vuota, servita come HTML o con <code># H1</code> divergente dalla pagina HTML gemella.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_FULL_SOFT_404</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td><code>/llms-full.txt</code> risponde 200 OK ma con contenuto HTML invece di Markdown/testo.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_FULL_EMPTY</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-err">error</span></td>
+              <td>File <code>/llms-full.txt</code> presente ma vuoto.</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_FULL_TOO_LARGE</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td><code>/llms-full.txt</code> oltre <code>[llms_txt].full_max_bytes</code> (default 2 MB).</td>
+            </tr>
+            <tr data-cat="llms-txt">
+              <td><code>LLMS_FULL_INCONSISTENT</code></td>
+              <td>llms.txt</td>
+              <td><span class="badge badge-warn">warning</span></td>
+              <td><code>/llms-full.txt</code> incoerente con <code>/llms.txt</code> (più piccolo, titolo H1 divergente o pagine chiave assenti).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CONFIGURAZIONE TOML -->
+    <section class="card" id="config">
+      <h2>File di configurazione <code>.schemacheck.toml</code></h2>
+      <p class="section-sub">
+        Salva le preferenze di progetto nella cartella del sito (<code>--dir</code>) o nella directory corrente:
+        <code>schemacheck</code> lo rileva automaticamente. I flag passati da riga di comando hanno sempre precedenza.
+      </p>
+      <pre class="cmd-box" id="tomlSample"># .schemacheck.toml — configurazione opzionale per progetto
+base_url = "https://www.esempio.it"
+output_report = "./reports"
+check_assets = true
+check_llms_txt = true
+suggest_llms_txt = false
+fail_on = "error"
+concurrency = 6
+
+excludes = ["/wp-admin", "/feed", "\\?s="]
+ignore_rules = ["SCHEMA_RECOMMENDED_FIELD", "JSONLD_CONTEXT_HTTP"]
+
+# Rimappa la severità di singole regole (error | warning | info)
+[severity]
+MATCH_HEADLINE = "info"
+FIELD_INVALID_URL = "error"
+
+# Opzioni opzionali per `--check-llms-txt`
+[llms_txt]
+max_bytes = 51200
+full_max_bytes = 2097152
+check_external_links = false
+
+# Opzioni opzionali per `--fix` in modalità `--dir`
+[fix]
+organization_logo = "https://www.esempio.it/images/logo.png"
+default_author = "@org" # oppure un nome esplicito
+default_author_type = "Organization"
+remove_hidden_faq = false</pre>
+      <button type="button" class="btn-secondary" id="copyTomlBtn">Copia esempio .schemacheck.toml</button>
+    </section>
+
+    <!-- RIFERIMENTO CLI -->
+    <section class="card" id="riferimento">
+      <h2>Riferimento completo delle opzioni CLI</h2>
+      <p class="section-sub">Tutte le opzioni supportate da <code>schemacheck</code> e dal subcommand
+        <code>schemacheck diff</code>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Opzione</th>
+              <th>Default</th>
+              <th>Descrizione</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>-u, --url &lt;URL&gt;</code></td>
+              <td>—</td>
+              <td>URL online da analizzare (singola pagina di default; aggiungi <code>--crawl</code> per scansionare il
+                sito).</td>
+            </tr>
+            <tr>
+              <td><code>--crawl</code></td>
+              <td><code>false</code></td>
+              <td>Segue i link interni same-site a partire da <code>--url</code> (richiede <code>--url</code>).</td>
+            </tr>
+            <tr>
+              <td><code>-s, --sitemap &lt;URL&gt;</code></td>
+              <td>—</td>
+              <td>URL di XML <code>sitemap</code> / <code>sitemapindex</code> (audit diretto oppure seed combinato con
+                <code>--url</code>).</td>
+            </tr>
+            <tr>
+              <td><code>-d, --dir &lt;DIR&gt;</code></td>
+              <td>—</td>
+              <td>Cartella locale di file HTML statici da analizzare offline (es. output di <code>joomla2static</code> o
+                Astro).</td>
+            </tr>
+            <tr>
+              <td><code>--base-url &lt;URL&gt;</code></td>
+              <td>auto</td>
+              <td>Dominio pubblico canonico per <code>--dir</code>. Auto-rilevato da <code>migration-report.json</code>,
+                <code>canonical</code> o <code>WebSite.url</code>.</td>
+            </tr>
+            <tr>
+              <td><code>-o, --output-report &lt;DIR&gt;</code></td>
+              <td>—</td>
+              <td>Cartella dove scrivere <code>schema-report.json</code> e <code>schema-report.html</code>.</td>
+            </tr>
+            <tr>
+              <td><code>--no-report</code></td>
+              <td><code>false</code></td>
+              <td>Disabilita la scrittura dei file report anche se impostata in <code>.schemacheck.toml</code>.</td>
+            </tr>
+            <tr>
+              <td><code>--check-assets</code></td>
+              <td><code>false</code></td>
+              <td>Verifica che le risorse <code>image</code> e <code>logo</code> dichiarate nel JSON-LD esistano (su
+                disco o via HTTP).</td>
+            </tr>
+            <tr>
+              <td><code>--check-llms-txt</code></td>
+              <td><code>false</code></td>
+              <td>Verifica <code>/llms.txt</code> (e l'opzionale <code>/llms-full.txt</code>) per formato
+                <code>llmstxt.org</code>, link, copertura e coerenza con HTML e JSON-LD, senza alterare lo score
+                JSON-LD 0–100.</td>
+            </tr>
+            <tr>
+              <td><code>--suggest-llms-txt</code></td>
+              <td><code>false</code></td>
+              <td>Genera una bozza deterministica di <code>/llms.txt</code> dai fatti HTML e JSON-LD (incorporata nel
+                report HTML ed esportata in <code>&lt;output-report&gt;/llms.txt</code> o
+                <code>--suggest-llms-file</code>).</td>
+            </tr>
+            <tr>
+              <td><code>--suggest-llms-file &lt;FILE&gt;</code></td>
+              <td><code>&lt;output-report&gt;/llms.txt</code></td>
+              <td>Percorso file su cui esportare la bozza generata di <code>/llms.txt</code> (abilita implicitamente
+                <code>--suggest-llms-txt</code>).</td>
+            </tr>
+            <tr>
+              <td><code>--copy &lt;DIR&gt;</code> (<code>--copy-to</code>)</td>
+              <td>—</td>
+              <td>Copia l'intera cartella <code>--dir</code> in una nuova cartella ed esegue <code>--fix</code> e audit
+                solo sulla copia, preservando intatta la cartella sorgente.</td>
+            </tr>
+            <tr>
+              <td><code>--fix</code></td>
+              <td><code>false</code></td>
+              <td>Applica correzioni deterministiche chirurgiche ai blocchi JSON-LD su disco (solo <code>--dir</code>),
+                poi riesegue l'audit.</td>
+            </tr>
+            <tr>
+              <td><code>--dry-run</code></td>
+              <td><code>false</code></td>
+              <td>Anteprima di <code>--fix</code> senza modificare alcun file su disco.</td>
+            </tr>
+            <tr>
+              <td><code>--fix-hidden-faq</code></td>
+              <td><code>false</code></td>
+              <td>Durante <code>--fix</code>, rimuove le domande <code>FAQPage</code> vuote o assenti dal testo HTML
+                visibile.</td>
+            </tr>
+            <tr>
+              <td><code>--fix-logo &lt;URL&gt;</code></td>
+              <td>—</td>
+              <td>URL del logo da inserire su <code>Organization</code>/<code>LocalBusiness</code> durante
+                <code>--fix</code> se mancante.</td>
+            </tr>
+            <tr>
+              <td><code>--fix-author &lt;NAME&gt;</code></td>
+              <td>—</td>
+              <td>Autore predefinito (o <code>@org</code> per collegare l'<code>@id</code> aziendale) per
+                <code>Article</code> durante <code>--fix</code>.</td>
+            </tr>
+            <tr>
+              <td><code>-e, --exclude &lt;REGEX&gt;</code></td>
+              <td>—</td>
+              <td>Regex di URL/path da escludere dall'audit (ripetibile).</td>
+            </tr>
+            <tr>
+              <td><code>--ignore-rule &lt;CODE&gt;</code></td>
+              <td>—</td>
+              <td>Codice regola da sopprimere (case-insensitive, ripetibile; applicato prima di punteggio e
+                <code>--fail-on</code>).</td>
+            </tr>
+            <tr>
+              <td><code>--fail-on &lt;LEVEL&gt;</code></td>
+              <td><code>never</code></td>
+              <td>Esce con codice <code>1</code> al raggiungimento di <code>error</code> o <code>warning</code> (in
+                <code>diff</code> solo su <strong>nuove regressioni</strong>).</td>
+            </tr>
+            <tr>
+              <td><code>--format &lt;FMT&gt;</code></td>
+              <td><code>text</code></td>
+              <td>Formato stdout: <code>text</code> (riepilogo leggibile) oppure <code>json</code> (report JSON
+                completo).</td>
+            </tr>
+            <tr>
+              <td><code>--config &lt;FILE&gt;</code></td>
+              <td>auto</td>
+              <td>Percorso esplicito di un file <code>.schemacheck.toml</code>.</td>
+            </tr>
+            <tr>
+              <td><code>--no-config</code></td>
+              <td><code>false</code></td>
+              <td>Disattiva la ricerca automatica di <code>.schemacheck.toml</code>.</td>
+            </tr>
+            <tr>
+              <td><code>--max-pages &lt;N&gt;</code></td>
+              <td>—</td>
+              <td>Numero massimo di pagine HTML da analizzare.</td>
+            </tr>
+            <tr>
+              <td><code>-c, --concurrency &lt;N&gt;</code></td>
+              <td><code>4</code></td>
+              <td>Richieste HTTP simultanee in modalità online.</td>
+            </tr>
+            <tr>
+              <td><code>--timeout &lt;SEC&gt;</code></td>
+              <td><code>20</code></td>
+              <td>Timeout per singola richiesta HTTP in secondi.</td>
+            </tr>
+            <tr>
+              <td><code>--delay-ms &lt;MS&gt;</code></td>
+              <td><code>0</code></td>
+              <td>Pausa gentile in millisecondi tra richieste HTTP.</td>
+            </tr>
+            <tr>
+              <td><code>--user-agent &lt;UA&gt;</code></td>
+              <td><code>schemacheck/0.3.0</code></td>
+              <td>Header <code>User-Agent</code> personalizzato.</td>
+            </tr>
+            <tr>
+              <td><code>-q, --quiet</code></td>
+              <td><code>false</code></td>
+              <td>Sopprime completamente l'output su stdout e la progress bar (utile con <code>--output-report</code>).
+              </td>
+            </tr>
+            <tr>
+              <td><code>--no-progress</code></td>
+              <td><code>false</code></td>
+              <td>Disabilita la progress bar interattiva sul terminale.</td>
+            </tr>
+            <tr>
+              <td><code>-v, --verbose</code></td>
+              <td><code>false</code></td>
+              <td>Abilita log di debug dettagliati.</td>
+            </tr>
+            <tr>
+              <td><code>diff &lt;BEFORE&gt; &lt;AFTER&gt;</code></td>
+              <td>—</td>
+              <td>Subcommand che confronta due <code>schema-report.json</code> mostrando fix, nuove regressioni e
+                invariati.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="card" id="faq">
+      <h2>Domande frequenti e risoluzione problemi</h2>
+      <div class="faq-list">
+        <details>
+          <summary>Perché alcune pagine vengono segnate come "skipped" (saltate)?</summary>
+          <p><code>schemacheck</code> salta intenzionalmente le pagine con
+            <code>&lt;meta name="robots" content="noindex"&gt;</code>
+            e gli stub di redirect <code>&lt;meta http-equiv="refresh" content="0; url=..."&gt;</code> (come quelli
+            generati
+            da <code>joomla2static</code>), perché non sono pagine indicizzabili e non devono falsare le statistiche
+            JSON-LD.</p>
+        </details>
+
+        <details>
+          <summary>Che differenza c'è tra <code>FIELD_INVALID_URL</code> e <code>ASSET_BROKEN</code>?</summary>
+          <p><code>FIELD_INVALID_URL</code> controlla la <strong>forma sintattica</strong> dell'URL nel JSON-LD
+            (Schema.org e Google
+            richiedono URL assoluti completi <code>https://...</code>, non percorsi relativi come
+            <code>images/foto.jpg</code>).
+            <code>ASSET_BROKEN</code> (attivo con <code>--check-assets</code>) verifica invece che il file esista
+            davvero su disco
+            o risponda HTTP 200 online.
+          </p>
+        </details>
+
+        <details>
+          <summary>Come vengono trattati gli <code>Offer</code> dentro un catalogo servizi (<code>OfferCatalog</code>)?
+          </summary>
+          <p>Un <code>Offer</code> collegato a un <code>Product</code> e-commerce richiede <code>price</code> e
+            <code>priceCurrency</code>.
+            Un <code>Offer</code> elencato dentro <code>hasOfferCatalog</code> o con <code>itemOffered: Service</code>
+            senza prezzo fisso
+            (tipico di attività locali e studi) viene riconosciuto come catalogo servizi e non genera falsi positivi.
+          </p>
+        </details>
+
+        <details>
+          <summary>Perché <code>MATCH_FAQ_VISIBLE</code> è un errore grave?</summary>
+          <p>Le linee guida Google sui dati strutturati <code>FAQPage</code> vietano domande o risposte nascoste o
+            inserite solo
+            nel JSON-LD (es. meta description copiate automaticamente da plugin SEO): ogni domanda e risposta deve
+            essere visibile
+            all'utente nel testo HTML della pagina.</p>
+        </details>
+
+        <details>
+          <summary><code>schemacheck --fix</code> è compatibile con siti esportati da
+            <code>joomla2static --link-mode relative</code>?</summary>
+          <p>Sì, al 100%. <code>--fix</code> modifica <strong>solo</strong> l'interno dei tag
+            <code>&lt;script type="application/ld+json"&gt;</code>
+            lasciando intatti tutti i link relativi HTML/CSS (<code>../images/...</code>). Inoltre risolve correttamente
+            in URL assoluti
+            <code>https://...</code> (richiesti da Google nel JSON-LD) sia i percorsi relativi alla radice sia quelli
+            relativi alle
+            sottocartelle come <code>../../images/foto.jpg</code>. Se pubblichi il sito in una sottocartella, passa
+            <code>--base-url https://esempio.it/sottocartella/</code>.
+          </p>
+        </details>
+
+        <details>
+          <summary>Come integrare <code>schemacheck</code> in CI su un sito legacy con errori già esistenti?</summary>
+          <p>Salva una baseline <code>baseline-report.json</code> nel repository e in CI lancia l'audit seguito da
+            <code>schemacheck diff baseline-report.json ./reports/schema-report.json --fail-on error</code>: la pipeline
+            fallirà
+            <strong>solo</strong> se vengono introdotte nuove regressioni, lasciandoti ripulire il debito pregresso
+            gradualmente.
+          </p>
+        </details>
+      </div>
+    </section>
+
+    <footer>
+      schemacheck v0.3.0 — Guida utente interattiva offline (nessuna dipendenza esterna).
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+      let activeMode = "offline";
+
+      // Theme toggle
+      const themeToggle = $("themeToggle");
+      const themeLabel = $("themeLabel");
+      function applyTheme(theme) {
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.setAttribute("data-theme", theme);
+          themeLabel.textContent = theme === "dark" ? "Scuro" : "Chiaro";
+        } else {
+          document.documentElement.removeAttribute("data-theme");
+          themeLabel.textContent = "Auto";
+        }
+      }
+      const savedTheme = localStorage.getItem("schemacheck_guide_theme");
+      if (savedTheme) applyTheme(savedTheme);
+      themeToggle.addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme");
+        const next = cur === "dark" ? "light" : cur === "light" ? "" : "dark";
+        if (next) localStorage.setItem("schemacheck_guide_theme", next);
+        else localStorage.removeItem("schemacheck_guide_theme");
+        applyTheme(next);
+      });
+
+      // Mode tabs
+      const modeTabs = Array.from(document.querySelectorAll(".mode-tab"));
+      const panels = {
+        offline: $("panel-offline"),
+        single: $("panel-single"),
+        crawl: $("panel-crawl"),
+        sitemap: $("panel-sitemap"),
+        diff: $("panel-diff"),
+      };
+
+      function setMode(mode) {
+        activeMode = mode;
+        modeTabs.forEach((btn) => btn.setAttribute("aria-selected", String(btn.dataset.mode === mode)));
+        Object.entries(panels).forEach(([k, el]) => el.classList.toggle("hidden", k !== mode));
+        $("advancedBox").classList.toggle("hidden", mode === "diff");
+        render();
+      }
+      modeTabs.forEach((btn) => btn.addEventListener("click", () => setMode(btn.dataset.mode)));
+
+      // Presets offline
+      document.querySelectorAll("[data-offline-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = btn.dataset.offlinePreset;
+          $("offCheckAssets").checked = true;
+          $("offFix").checked = false;
+          $("offDryRun").checked = true;
+          $("offFixHiddenFaq").checked = false;
+          $("offFailOn").value = "never";
+          $("offFormatJson").checked = false;
+          $("offReportDir").value = "./reports";
+          if (p === "fixdry") {
+            $("offFix").checked = true;
+            $("offDryRun").checked = true;
+            $("offFixHiddenFaq").checked = true;
+          } else if (p === "ci") {
+            $("offFailOn").value = "error";
+          } else if (p === "json") {
+            $("offFormatJson").checked = true;
+            $("offReportDir").value = "";
+          }
+          render();
+        });
+      });
+
+      // Presets crawl
+      document.querySelectorAll("[data-crawl-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = btn.dataset.crawlPreset;
+          const base = ($("crawlUrl").value.trim() || "https://www.esempio.it").replace(/\/+$/, "");
+          $("crawlConcurrency").value = "4";
+          $("crawlDelay").value = "0";
+          $("crawlMaxPages").value = "200";
+          $("crawlCheckAssets").checked = true;
+          $("advTimeout").value = "";
+          if (p === "standard") {
+            $("crawlSitemap").value = base + "/sitemap.xml";
+          } else if (p === "polite") {
+            $("crawlSitemap").value = base + "/sitemap.xml";
+            $("crawlConcurrency").value = "2";
+            $("crawlDelay").value = "250";
+            $("advTimeout").value = "45";
+          } else if (p === "quick") {
+            $("crawlSitemap").value = "";
+            $("crawlMaxPages").value = "20";
+          }
+          render();
+        });
+      });
+
+      // Chips helper for textareas
+      function appendLine(el, value) {
+        const lines = el.value.split("\n").map((l) => l.trim()).filter(Boolean);
+        if (!lines.includes(value)) {
+          lines.push(value);
+          el.value = lines.join("\n");
+          render();
+        }
+      }
+      document.querySelectorAll("[data-add-ignore]").forEach((b) =>
+        b.addEventListener("click", () => appendLine($("advIgnoreRules"), b.dataset.addIgnore))
+      );
+      document.querySelectorAll("[data-add-exclude]").forEach((b) =>
+        b.addEventListener("click", () => appendLine($("advExcludes"), b.dataset.addExclude))
+      );
+
+      // Shell quoting
+      function quoteArg(val, isWin) {
+        if (/^[a-zA-Z0-9._/:=-]+$/.test(val)) return val;
+        if (isWin) return `"${val.replace(/"/g, '`"')}"`;
+        return `'${val.replace(/'/g, "'\\''")}'`;
+      }
+
+      function escHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      function getBin(platform) {
+        if (platform === "installed") return "schemacheck";
+        if (platform === "unix") return "./schemacheck";
+        if (platform === "win") return ".\\schemacheck.exe";
+        return "cargo run --release --";
+      }
+
+      let lastPlainCommand = "";
+
+      function render() {
+        const platform = $("shellPlatform").value;
+        const isWin = platform === "win";
+        const multi = $("multiLine").checked;
+        const bin = getBin(platform);
+
+        // tokens: array of { flag?: string, val?: string, raw?: string }
+        const parts = [];
+        const explain = [];
+        const warnings = [];
+
+        function pushPair(flag, val) {
+          parts.push({ flag, val: quoteArg(val, isWin) });
+        }
+        function pushFlag(flag) {
+          parts.push({ flag });
+        }
+
+        if (activeMode === "diff") {
+          const before = $("diffBefore").value.trim();
+          const after = $("diffAfter").value.trim();
+          const failOn = $("diffFailOn").value;
+          const fmt = $("diffFormat").value;
+
+          if (!before || !after) warnings.push("Specifica entrambi i file schema-report.json (prima e dopo).");
+
+          parts.push({ raw: "diff" });
+          if (before) parts.push({ val: quoteArg(before, isWin) });
+          if (after) parts.push({ val: quoteArg(after, isWin) });
+          if (failOn !== "never") pushPair("--fail-on", failOn);
+          if (fmt !== "text") pushPair("--format", fmt);
+
+          explain.push(`Confronta i finding di <code>${escHtml(before || "<prima>")}</code> con <code>${escHtml(after || "<dopo>")}</code> per path normalizzato.`);
+          explain.push("Elenca problemi risolti, nuove regressioni e delta di errori/warning/info.");
+          if (failOn !== "never") explain.push(`Restituisce exit code <code>1</code> solo se compaiono nuove regressioni di livello <strong>${failOn}</strong>.`);
+        } else {
+          if (activeMode === "offline") {
+            const dir = $("offDir").value.trim();
+            const base = $("offBaseUrl").value.trim();
+            const copyDir = $("offCopyDir").value.trim();
+            const rep = $("offReportDir").value.trim();
+            const failOn = $("offFailOn").value;
+
+            const doFix = $("offFix").checked;
+            $("offDryRunWrap").classList.toggle("hidden", !doFix);
+            $("offFixFaqWrap").classList.toggle("hidden", !doFix);
+
+            if (!dir) warnings.push("Inserisci il percorso della cartella statica (--dir).");
+            if (dir) pushPair("--dir", dir);
+            if (copyDir) pushPair("--copy", copyDir);
+            if (base) pushPair("--base-url", base);
+            if ($("offCheckAssets").checked) pushFlag("--check-assets");
+            if ($("offCheckLlms").checked) pushFlag("--check-llms-txt");
+            if ($("offSuggestLlms").checked) pushFlag("--suggest-llms-txt");
+            if (doFix) {
+              pushFlag("--fix");
+              if ($("offDryRun").checked) pushFlag("--dry-run");
+              if ($("offFixHiddenFaq").checked) pushFlag("--fix-hidden-faq");
+            }
+            if (rep) pushPair("--output-report", rep);
+            if (failOn !== "never") pushPair("--fail-on", failOn);
+            if ($("offFormatJson").checked) pushPair("--format", "json");
+
+            if (copyDir) {
+              explain.push(`Copia prima <code>${escHtml(dir || "<dir>")}</code> in <code>${escHtml(copyDir)}</code> lasciando intatta la cartella originale.`);
+            }
+            explain.push(`Analizza offline tutti i file HTML in <code>${escHtml(copyDir || dir || "<dir>")}</code> (saltando redirect meta-refresh e pagine noindex).`);
+            explain.push(base ? `Valida URL e domini estranei rispetto a <code>${escHtml(base)}</code>.` : "Auto-rileva il dominio base da <code>migration-report.json</code>, <code>canonical</code> o <code>WebSite.url</code>.");
+            if (doFix) {
+              explain.push($("offDryRun").checked
+                ? "Simula le correzioni JSON-LD (<code>--dry-run</code>) senza modificare alcun file su disco."
+                : "Applica in-place le correzioni chirurgiche sui blocchi JSON-LD e riesegue subito l'audit aggiornato.");
+            }
+            if ($("offCheckAssets").checked) explain.push("Verifica su disco l'esistenza delle risorse <code>image</code> e <code>logo</code> dichiarate nel JSON-LD.");
+            if ($("offCheckLlms").checked) explain.push("Verifica <code>/llms.txt</code> (e opzionale <code>/llms-full.txt</code>) per formato, link locali, copertura e coerenza HTML/JSON-LD.");
+            if ($("offSuggestLlms").checked) explain.push("Genera una bozza pronta all'uso di <code>/llms.txt</code> dai dati estratti.");
+            if (rep) explain.push(`Scrive <code>schema-report.json</code> e la dashboard <code>schema-report.html</code> in <code>${escHtml(rep)}</code>.`);
+          } else if (activeMode === "single") {
+            const u = $("singleUrl").value.trim();
+            const rep = $("singleReportDir").value.trim();
+            const fmt = $("singleFormat").value;
+
+            if (!u) warnings.push("Inserisci un URL valido (--url).");
+            if (u) pushPair("--url", u);
+            if ($("singleCheckAssets").checked) pushFlag("--check-assets");
+            if ($("singleCheckLlms").checked) pushFlag("--check-llms-txt");
+            if ($("singleSuggestLlms").checked) pushFlag("--suggest-llms-txt");
+            if (rep) pushPair("--output-report", rep);
+            if (fmt !== "text") pushPair("--format", fmt);
+
+            explain.push(`Scarica e verifica la singola pagina <code>${escHtml(u || "<url>")}</code> senza seguire altri link.`);
+            if ($("singleCheckAssets").checked) explain.push("Controlla via HTTP che <code>image</code> e <code>logo</code> nel JSON-LD siano raggiungibili.");
+            if ($("singleCheckLlms").checked) explain.push("Verifica <code>/llms.txt</code> (e <code>/llms-full.txt</code> se presente) sul dominio.");
+            if ($("singleSuggestLlms").checked) explain.push("Genera una bozza iniziale di <code>/llms.txt</code> dalla pagina.");
+            if (rep) explain.push(`Esporta i report JSON e HTML in <code>${escHtml(rep)}</code>.`);
+          } else if (activeMode === "crawl") {
+            const u = $("crawlUrl").value.trim();
+            const sm = $("crawlSitemap").value.trim();
+            const maxP = $("crawlMaxPages").value.trim();
+            const rep = $("crawlReportDir").value.trim();
+            const conc = $("crawlConcurrency").value.trim();
+            const delay = $("crawlDelay").value.trim();
+
+            if (!u) warnings.push("Inserisci l'URL di partenza (--url).");
+            if (u) pushPair("--url", u);
+            pushFlag("--crawl");
+            if (sm) pushPair("--sitemap", sm);
+            if (maxP) pushPair("--max-pages", maxP);
+            if (conc && conc !== "4") pushPair("--concurrency", conc);
+            if (delay && delay !== "0") pushPair("--delay-ms", delay);
+            if ($("crawlCheckAssets").checked) pushFlag("--check-assets");
+            if ($("crawlCheckLlms").checked) pushFlag("--check-llms-txt");
+            if ($("crawlSuggestLlms").checked) pushFlag("--suggest-llms-txt");
+            if (rep) pushPair("--output-report", rep);
+
+            explain.push(`Scansiona le pagine interne same-site partendo da <code>${escHtml(u || "<url>")}</code>${sm ? " con seed da sitemap" : ""}.`);
+            if (maxP) explain.push(`Si ferma al raggiungimento di <strong>${escHtml(maxP)}</strong> pagine HTML.`);
+            if ($("crawlCheckAssets").checked) explain.push("Verifica via HTTP (con cache deduplicata) le immagini e i logo dichiarati nel JSON-LD.");
+            if ($("crawlCheckLlms").checked) explain.push("Esegue l'audit completo di <code>/llms.txt</code> e <code>/llms-full.txt</code> (formato, link, copertura e coerenza).");
+            if ($("crawlSuggestLlms").checked) explain.push("Genera ed esporta una bozza deterministica di <code>/llms.txt</code> raggruppata per sezioni.");
+            if (rep) explain.push(`Salva <code>schema-report.json</code> e <code>schema-report.html</code> in <code>${escHtml(rep)}</code>.`);
+          } else if (activeMode === "sitemap") {
+            const sm = $("smUrl").value.trim();
+            const maxP = $("smMaxPages").value.trim();
+            const rep = $("smReportDir").value.trim();
+            const conc = $("smConcurrency").value.trim();
+            const delay = $("smDelay").value.trim();
+
+            if (!sm) warnings.push("Inserisci l'URL della sitemap XML (--sitemap).");
+            if (sm) pushPair("--sitemap", sm);
+            if (maxP) pushPair("--max-pages", maxP);
+            if (conc && conc !== "4") pushPair("--concurrency", conc);
+            if (delay && delay !== "0") pushPair("--delay-ms", delay);
+            if ($("smCheckAssets").checked) pushFlag("--check-assets");
+            if ($("smCheckLlms").checked) pushFlag("--check-llms-txt");
+            if ($("smSuggestLlms").checked) pushFlag("--suggest-llms-txt");
+            if (rep) pushPair("--output-report", rep);
+
+            explain.push(`Legge ricorsivamente la sitemap <code>${escHtml(sm || "<sitemap>")}</code> (inclusi eventuali <code>sitemapindex</code>) e verifica ogni URL.`);
+            if ($("smCheckAssets").checked) explain.push("Controlla via HTTP che le risorse <code>image</code> e <code>logo</code> rispondano 200 OK.");
+            if ($("smCheckLlms").checked) explain.push("Verifica <code>/llms.txt</code> e <code>/llms-full.txt</code> rispetto alle pagine della sitemap.");
+            if ($("smSuggestLlms").checked) explain.push("Genera una bozza <code>/llms.txt</code> dalle pagine della sitemap.");
+            if (rep) explain.push(`Salva i report completi in <code>${escHtml(rep)}</code>.`);
+          }
+
+          // Shared advanced options
+          const ignoreLines = $("advIgnoreRules").value.split("\n").map((s) => s.trim()).filter(Boolean);
+          ignoreLines.forEach((r) => pushPair("--ignore-rule", r));
+          if (ignoreLines.length) explain.push(`Sopprime le regole: <code>${escHtml(ignoreLines.join(", "))}</code>.`);
+
+          const exclLines = $("advExcludes").value.split("\n").map((s) => s.trim()).filter(Boolean);
+          exclLines.forEach((e) => pushPair("--exclude", e));
+          if (exclLines.length) explain.push(`Esclude gli URL corrispondenti a ${exclLines.length} pattern regex.`);
+
+          const cfgPath = $("advConfigPath").value.trim();
+          if (cfgPath && !$("advNoConfig").checked) {
+            pushPair("--config", cfgPath);
+            explain.push(`Carica le impostazioni e gli override severità da <code>${escHtml(cfgPath)}</code>.`);
+          }
+          if ($("advNoConfig").checked) {
+            pushFlag("--no-config");
+            explain.push("Ignora eventuali file <code>.schemacheck.toml</code> presenti nella cartella.");
+          }
+          const timeout = $("advTimeout").value.trim();
+          if (timeout && timeout !== "20") pushPair("--timeout", timeout);
+          if ($("advQuiet").checked) {
+            pushFlag("--quiet");
+            explain.push("Sopprime completamente l'output su stdout (esecuzione silenziosa).");
+          }
+          if ($("advNoProgress").checked) pushFlag("--no-progress");
+          if ($("advVerbose").checked) pushFlag("--verbose");
+        }
+
+        // Render validation
+        const vEl = $("validationMsg");
+        if (warnings.length) {
+          vEl.textContent = warnings.join(" ");
+          vEl.classList.add("visible");
+        } else {
+          vEl.classList.remove("visible");
+        }
+
+        // Format command text + HTML
+        const cont = isWin ? " `" : " \\";
+        let plainLines = [bin];
+        let htmlLines = [`<span class="tok-bin">${escHtml(bin)}</span>`];
+
+        parts.forEach((p) => {
+          let segPlain = "";
+          let segHtml = "";
+          if (p.raw) {
+            segPlain = p.raw;
+            segHtml = `<span class="tok-bin">${escHtml(p.raw)}</span>`;
+          } else if (p.flag && p.val !== undefined) {
+            segPlain = `${p.flag} ${p.val}`;
+            segHtml = `<span class="tok-flag">${escHtml(p.flag)}</span> <span class="tok-val">${escHtml(p.val)}</span>`;
+          } else if (p.flag) {
+            segPlain = p.flag;
+            segHtml = `<span class="tok-flag">${escHtml(p.flag)}</span>`;
+          } else if (p.val !== undefined) {
+            segPlain = p.val;
+            segHtml = `<span class="tok-val">${escHtml(p.val)}</span>`;
+          }
+          if (multi) {
+            plainLines.push("  " + segPlain);
+            htmlLines.push("  " + segHtml);
+          } else {
+            plainLines[0] += " " + segPlain;
+            htmlLines[0] += " " + segHtml;
+          }
+        });
+
+        lastPlainCommand = multi ? plainLines.join(cont + "\n") : plainLines[0];
+        $("cmdOutput").innerHTML = multi ? htmlLines.join(escHtml(cont) + "\n") : htmlLines[0];
+        $("explainList").innerHTML = explain.map((e) => `<li>${e}</li>`).join("");
+      }
+
+      // Bind all inputs
+      document.querySelectorAll("#generatore input, #generatore select, #generatore textarea").forEach((el) => {
+        el.addEventListener("input", render);
+        el.addEventListener("change", render);
+      });
+
+      // Copy & reset
+      $("copyBtn").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(lastPlainCommand);
+          $("copyBtn").textContent = "Copiato!";
+          setTimeout(() => { $("copyBtn").textContent = "Copia comando"; }, 1600);
+        } catch (_) {
+          $("copyBtn").textContent = "Seleziona e copia manualmente";
+        }
+      });
+
+      $("resetBtn").addEventListener("click", () => {
+        $("offDir").value = "./dist";
+        $("offBaseUrl").value = "";
+        $("offCopyDir").value = "";
+        $("offReportDir").value = "./reports";
+        $("offFailOn").value = "never";
+        $("offCheckAssets").checked = true;
+        $("offCheckLlms").checked = false;
+        $("offSuggestLlms").checked = false;
+        $("singleCheckLlms").checked = false;
+        $("singleSuggestLlms").checked = false;
+        $("crawlCheckLlms").checked = false;
+        $("crawlSuggestLlms").checked = false;
+        $("smCheckLlms").checked = false;
+        $("smSuggestLlms").checked = false;
+        $("offFormatJson").checked = false;
+        $("advIgnoreRules").value = "";
+        $("advExcludes").value = "";
+        $("advConfigPath").value = "";
+        $("advTimeout").value = "";
+        $("advNoConfig").checked = false;
+        $("advQuiet").checked = false;
+        $("advNoProgress").checked = false;
+        $("advVerbose").checked = false;
+        render();
+      });
+
+      $("copyTomlBtn").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText($("tomlSample").textContent);
+          $("copyTomlBtn").textContent = "Copiato!";
+          setTimeout(() => { $("copyTomlBtn").textContent = "Copia esempio .schemacheck.toml"; }, 1600);
+        } catch (_) { }
+      });
+
+      // Rules table search & category filter
+      function filterRules() {
+        const q = $("ruleSearch").value.trim().toLowerCase();
+        const cat = $("ruleCatFilter").value;
+        document.querySelectorAll("#rulesTable tbody tr").forEach((row) => {
+          const okCat = cat === "all" || row.dataset.cat === cat;
+          const okQ = !q || row.textContent.toLowerCase().includes(q);
+          row.classList.toggle("hidden", !(okCat && okQ));
+        });
+      }
+      $("ruleSearch").addEventListener("input", filterRules);
+      $("ruleCatFilter").addEventListener("change", filterRules);
+
+      render();
+    })();
+  </script>
+</body>
+
+</html>

@@ -1,5 +1,6 @@
 //! Reporting layer: terminal summary, `schema-report.json`, and self-contained `schema-report.html`.
 
+pub mod evaluation;
 pub mod html;
 pub mod json;
 
@@ -16,7 +17,10 @@ pub struct WrittenReports {
 }
 
 /// Prints a concise, actionable terminal summary of the audit run.
-pub fn print_terminal_summary(report: &SiteAuditReport) {
+///
+/// When `show_details` is `false` (default when `--output-report` is set), omits the
+/// per-finding detail dump to keep terminal output compact.
+pub fn print_terminal_summary(report: &SiteAuditReport, show_details: bool) {
     let s = &report.summary;
     println!("schemacheck v{} — mode: {}", report.tool_version, report.mode);
     if let Some(target) = &report.target {
@@ -38,6 +42,59 @@ pub fn print_terminal_summary(report: &SiteAuditReport) {
         s.errors, s.warnings, s.infos, report.duration_ms
     );
 
+    let ev = &report.evaluation;
+    if !ev.grade.is_empty() {
+        println!(
+            "Score   : {}/100 [{}] — {} (Copertura {}, Sintassi {}, Schema {}, Aderenza {})",
+            ev.score,
+            ev.grade,
+            ev.status,
+            ev.pillars.coverage,
+            ev.pillars.syntax,
+            ev.pillars.schema_completeness,
+            ev.pillars.adherence
+        );
+        if !ev.overview.is_empty() {
+            println!("Sintesi : {}", ev.overview);
+        }
+    }
+
+    if let Some(llms) = &report.llms_txt {
+        let full_suffix = llms
+            .full_txt
+            .as_ref()
+            .filter(|f| f.present)
+            .map(|f| format!(" | llms-full.txt: {} (~{} token)", f.status_label, f.estimated_tokens))
+            .unwrap_or_default();
+        if !llms.present {
+            println!("llms.txt: {} ({}){full_suffix}", llms.status_label, llms.source_url);
+        } else {
+            println!(
+                "llms.txt: {} — {} sezioni, {} link ({} rotti), copertura {}/{} pag., ~{} token ({} byte){full_suffix}",
+                llms.status_label,
+                llms.sections_count,
+                llms.links_total,
+                llms.links_broken,
+                llms.audited_pages_covered,
+                llms.audited_pages_total,
+                llms.estimated_tokens,
+                llms.bytes
+            );
+        }
+    }
+
+    if let Some(draft) = &report.suggested_llms_txt {
+        let dest = draft
+            .output_file
+            .as_deref()
+            .map(|p| format!(" -> {p}"))
+            .unwrap_or_default();
+        println!(
+            "llms.txt draft: {} sezioni, {} link (~{} token, {} byte){dest}",
+            draft.sections_count, draft.links_count, draft.estimated_tokens, draft.bytes
+        );
+    }
+
     if !s.schema_type_counts.is_empty() {
         let types: Vec<String> = s
             .schema_type_counts
@@ -54,6 +111,10 @@ pub fn print_terminal_summary(report: &SiteAuditReport) {
         for (code, count) in by_code {
             println!("  {count:>4}  {code}");
         }
+    }
+
+    if !show_details {
+        return;
     }
 
     // Print detailed findings for site-wide issues and up to 25 per-page findings

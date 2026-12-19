@@ -4,6 +4,7 @@
 pub mod adherence;
 pub mod assets;
 pub mod cross_page;
+pub mod llms_txt;
 pub mod schema_types;
 pub mod syntax;
 
@@ -37,6 +38,7 @@ pub fn evaluate_page(ctx: &RuleContext<'_>) -> PageAudit {
             jsonld_blocks: ctx.extracted.jsonld.blocks.len(),
             schema_types: Vec::new(),
             findings,
+            suggested_jsonld: None,
         };
     }
 
@@ -50,6 +52,7 @@ pub fn evaluate_page(ctx: &RuleContext<'_>) -> PageAudit {
             jsonld_blocks: ctx.extracted.jsonld.blocks.len(),
             schema_types: Vec::new(),
             findings,
+            suggested_jsonld: None,
         };
     }
 
@@ -76,6 +79,7 @@ pub fn evaluate_page(ctx: &RuleContext<'_>) -> PageAudit {
         jsonld_blocks: ctx.extracted.jsonld.blocks.len(),
         schema_types,
         findings,
+        suggested_jsonld: None,
     }
 }
 

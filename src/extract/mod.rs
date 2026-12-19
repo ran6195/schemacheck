@@ -1,6 +1,7 @@
 //! HTML and JSON-LD extraction layer.
 
 pub mod jsonld;
+pub mod llms_txt;
 pub mod page_facts;
 
 use scraper::Html;

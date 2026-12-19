@@ -6,7 +6,7 @@ use clap::Parser;
 use tracing_subscriber::EnvFilter;
 
 use schemacheck::cli::{AuditConfig, CliArgs, Command, DiffArgs, OutputFormat};
-use schemacheck::{diff, report, run_audit, should_fail};
+use schemacheck::{diff, fix, report, run_audit, should_fail};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -31,27 +31,71 @@ async fn main() -> ExitCode {
 
     match run_audit(&config).await {
         Ok(audit_report) => {
-            match config.output_format {
-                OutputFormat::Text => {
-                    if let Some(cfg_path) = &config.loaded_config_path {
-                        println!("Config: {}", cfg_path.display());
+            if !config.quiet {
+                match config.output_format {
+                    OutputFormat::Text => {
+                        if let Some(cfg_path) = &config.loaded_config_path {
+                            println!("Config: {}", cfg_path.display());
+                        }
+                        if let Some(copy_dst) = &config.copy_to
+                            && !config.fix.dry_run
+                        {
+                            println!("Copied workspace to: {}", copy_dst.display());
+                        }
+                        if let Some(fix_sum) = &audit_report.fix_summary {
+                            fix::print_fix_summary(fix_sum);
+                            println!();
+                        }
+                        let show_details = config.output_report_dir.is_none() || config.verbose;
+                        report::print_terminal_summary(&audit_report, show_details);
+                        let suggested_pages: Vec<_> = audit_report
+                            .pages
+                            .iter()
+                            .filter_map(|p| p.suggested_jsonld.as_ref().map(|s| (p, s)))
+                            .collect();
+                        if let Some(dir) = &audit_report.suggestions_dir {
+                            println!(
+                                "\nJSON-LD suggestions written to: {} ({} files)",
+                                dir,
+                                suggested_pages.len()
+                            );
+                        } else if !suggested_pages.is_empty() {
+                            println!(
+                                "\nJSON-LD suggestions generated for {} page(s):",
+                                suggested_pages.len()
+                            );
+                            if suggested_pages.len() == 1 {
+                                let (page, sug) = suggested_pages[0];
+                                println!("\n--- Suggested JSON-LD for {} ---", page.url);
+                                for c in &sug.changes {
+                                    println!("  • {c}");
+                                }
+                                for n in &sug.manual_notes {
+                                    println!("  ! {n}");
+                                }
+                                println!("\n{}", sug.html_snippet);
+                            } else {
+                                println!(
+                                    "  (use `--suggest-dir <DIR>` or `-o <DIR>` to export per-page .jsonld.html files)"
+                                );
+                            }
+                        }
+                        if let Some(dir) = &config.output_report_dir {
+                            println!(
+                                "\nReports written to: {}/schema-report.json and {}/schema-report.html",
+                                dir.display(),
+                                dir.display()
+                            );
+                        }
                     }
-                    report::print_terminal_summary(&audit_report);
-                    if let Some(dir) = &config.output_report_dir {
-                        println!(
-                            "\nReports written to: {}/schema-report.json and {}/schema-report.html",
-                            dir.display(),
-                            dir.display()
-                        );
-                    }
+                    OutputFormat::Json => match serde_json::to_string_pretty(&audit_report) {
+                        Ok(json) => println!("{json}"),
+                        Err(err) => {
+                            eprintln!("error: failed to serialize JSON report: {err}");
+                            return ExitCode::from(2);
+                        }
+                    },
                 }
-                OutputFormat::Json => match serde_json::to_string_pretty(&audit_report) {
-                    Ok(json) => println!("{json}"),
-                    Err(err) => {
-                        eprintln!("error: failed to serialize JSON report: {err}");
-                        return ExitCode::from(2);
-                    }
-                },
             }
             if should_fail(&audit_report, config.fail_on) {
                 ExitCode::from(1)

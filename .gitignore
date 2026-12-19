@@ -6,4 +6,5 @@ Thumbs.db
 schema-report.json
 schema-report.html
 /reports/
+/reports_*/
 /tmp/

@@ -11,13 +11,44 @@ use crate::model::Severity;
 /// Default config filename discovered automatically in the working or target directory.
 pub const DEFAULT_CONFIG_FILENAME: &str = ".schemacheck.toml";
 
+/// Optional `[fix]` section in `.schemacheck.toml` for deterministic offline JSON-LD fixes.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FixFileConfig {
+    /// Logo URL to populate on `Organization`/`LocalBusiness` when missing.
+    pub organization_logo: Option<String>,
+    /// Default author name (or `"@org"` to link the page's Organization `@id`) for `Article`.
+    pub default_author: Option<String>,
+    /// Schema `@type` for `default_author` (`"Organization"` or `"Person"`, default `"Organization"`).
+    pub default_author_type: Option<String>,
+    /// Whether `--fix` should also strip hidden/empty `FAQPage` questions.
+    pub remove_hidden_faq: Option<bool>,
+}
+
+/// Optional `[llms_txt]` section in `.schemacheck.toml` for `/llms.txt` validation.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LlmsTxtFileConfig {
+    /// Maximum recommended byte size before raising `LLMS_TXT_TOO_LARGE` (default: 51200).
+    pub max_bytes: Option<usize>,
+    /// Maximum recommended byte size for `/llms-full.txt` before raising `LLMS_FULL_TOO_LARGE` (default: 2097152).
+    pub full_max_bytes: Option<usize>,
+    /// Whether to probe external third-party links listed in `llms.txt` online (default: false).
+    pub check_external_links: Option<bool>,
+}
+
 /// Deserialized representation of `.schemacheck.toml`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FileConfig {
     pub base_url: Option<String>,
     pub output_report: Option<PathBuf>,
+    pub suggest_jsonld: Option<bool>,
+    pub suggest_dir: Option<PathBuf>,
     pub check_assets: Option<bool>,
+    pub check_llms_txt: Option<bool>,
+    pub suggest_llms_txt: Option<bool>,
+    pub suggest_llms_file: Option<PathBuf>,
     pub excludes: Option<Vec<String>>,
     pub max_pages: Option<usize>,
     pub concurrency: Option<usize>,
@@ -27,8 +58,13 @@ pub struct FileConfig {
     pub fail_on: Option<String>,
     pub ignore_rules: Option<Vec<String>>,
     pub format: Option<String>,
+    pub quiet: Option<bool>,
     /// Per-rule severity overrides, e.g. `MATCH_HEADLINE = "info"`.
     pub severity: Option<HashMap<String, Severity>>,
+    /// Optional defaults for `--fix` in offline `--dir` mode.
+    pub fix: Option<FixFileConfig>,
+    /// Optional settings for `--check-llms-txt`.
+    pub llms_txt: Option<LlmsTxtFileConfig>,
 }
 
 /// Loads a [`FileConfig`] from an explicit path, or auto-discovers `.schemacheck.toml`

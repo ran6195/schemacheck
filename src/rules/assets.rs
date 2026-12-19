@@ -22,6 +22,7 @@ use crate::url_utils;
 struct AssetRef {
     page_idx: usize,
     page_url: String,
+    local_file: Option<PathBuf>,
     schema_type: Option<String>,
     json_path: String,
     raw_url: String,
@@ -57,6 +58,7 @@ pub async fn check_assets(
                     refs.push(AssetRef {
                         page_idx,
                         page_url: page.url.clone(),
+                        local_file: page.local_file.clone(),
                         schema_type: node.types.first().cloned(),
                         json_path: format!(
                             "block[{}]:{}.{field}",
@@ -117,14 +119,12 @@ fn check_offline_assets(
     base_url: Option<&Url>,
     refs: &[AssetRef],
 ) -> HashMap<String, AssetStatus> {
-    let mut unique_urls: BTreeSet<&str> = BTreeSet::new();
-    for r in refs {
-        unique_urls.insert(r.raw_url.as_str());
-    }
-
     let mut results = HashMap::new();
-    for raw in unique_urls {
-        let status = match resolve_local_asset_path(dir, base_url, raw) {
+    for r in refs {
+        if results.contains_key(&r.raw_url) {
+            continue;
+        }
+        let status = match resolve_local_asset_path(dir, base_url, r.local_file.as_deref(), &r.raw_url) {
             Some(local_path) => {
                 if local_path.is_file() {
                     AssetStatus::Ok
@@ -135,13 +135,18 @@ fn check_offline_assets(
             // External CDN/third-party URL in offline mode: don't make unexpected network calls.
             None => AssetStatus::Ok,
         };
-        results.insert(raw.to_string(), status);
+        results.insert(r.raw_url.clone(), status);
     }
 
     results
 }
 
-fn resolve_local_asset_path(dir: &Path, base_url: Option<&Url>, raw: &str) -> Option<PathBuf> {
+fn resolve_local_asset_path(
+    dir: &Path,
+    base_url: Option<&Url>,
+    local_file: Option<&Path>,
+    raw: &str,
+) -> Option<PathBuf> {
     if let Ok(parsed) = Url::parse(raw) {
         if !matches!(parsed.scheme(), "http" | "https") {
             return None;
@@ -161,11 +166,41 @@ fn resolve_local_asset_path(dir: &Path, base_url: Option<&Url>, raw: &str) -> Op
     let without_query = raw.split('?').next().unwrap_or(raw);
     let without_frag = without_query.split('#').next().unwrap_or(without_query);
     let trimmed = percent_decode_basic(without_frag.trim());
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    // For `--link-mode relative` (e.g. `../images/logo.png` inside a subdirectory),
+    // check relative to the page's own directory first.
+    if !trimmed.starts_with('/')
+        && let Some(page_dir) = local_file.and_then(Path::parent)
+    {
+        let page_rel = normalize_fs_path(&page_dir.join(&trimmed));
+        if page_rel.is_file() {
+            return Some(page_rel);
+        }
+    }
+
     let rel = trimmed.trim_start_matches('/');
     if rel.is_empty() {
         return None;
     }
     Some(dir.join(rel))
+}
+
+fn normalize_fs_path(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
 }
 
 async fn check_online_assets(

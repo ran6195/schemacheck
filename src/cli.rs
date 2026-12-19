@@ -155,6 +155,54 @@ pub struct CliArgs {
     #[arg(long, default_value_t = false)]
     pub check_assets: bool,
 
+    /// Audit `/llms.txt` (and optional `/llms-full.txt`) format, links, coverage, and coherence with site HTML and JSON-LD.
+    #[arg(long = "check-llms-txt", default_value_t = false)]
+    pub check_llms_txt: bool,
+
+    /// Generate a deterministic `/llms.txt` draft from audited HTML and JSON-LD facts
+    /// (embedded in reports and exported to `<output-report>/llms.txt` or `--suggest-llms-file`).
+    #[arg(long = "suggest-llms-txt", default_value_t = false)]
+    pub suggest_llms_txt: bool,
+
+    /// File path where the generated `/llms.txt` draft will be written (implicitly enables `--suggest-llms-txt`).
+    #[arg(long = "suggest-llms-file", value_name = "FILE")]
+    pub suggest_llms_file: Option<PathBuf>,
+
+    /// Copy `--dir` into a new directory before auditing/fixing so the source folder is never modified.
+    #[arg(long = "copy-to", alias = "copy", value_name = "DIR", requires = "dir")]
+    pub copy_to: Option<PathBuf>,
+
+    /// Apply deterministic, surgical JSON-LD fixes directly to HTML files in `--dir` mode.
+    #[arg(long, default_value_t = false, requires = "dir")]
+    pub fix: bool,
+
+    /// Preview `--fix` changes without modifying any files on disk.
+    #[arg(long, default_value_t = false, requires = "fix")]
+    pub dry_run: bool,
+
+    /// Generate ready-to-paste `<script type="application/ld+json">` suggestions for pages with
+    /// missing or fixable JSON-LD (works online and offline; embedded in reports and exported to
+    /// `<output-report>/jsonld` or `--suggest-dir`).
+    #[arg(long = "suggest-jsonld", default_value_t = false)]
+    pub suggest_jsonld: bool,
+
+    /// Directory where per-page suggested `.jsonld.html` snippet files will be written
+    /// (implicitly enables `--suggest-jsonld`).
+    #[arg(long = "suggest-dir", value_name = "DIR")]
+    pub suggest_dir: Option<PathBuf>,
+
+    /// During `--fix` or `--suggest-jsonld`, remove `FAQPage` questions whose answers are empty or hidden from visible HTML.
+    #[arg(long = "fix-hidden-faq", default_value_t = false)]
+    pub fix_hidden_faq: bool,
+
+    /// Logo URL to inject on `Organization`/`LocalBusiness` nodes during `--fix` or `--suggest-jsonld` when missing.
+    #[arg(long = "fix-logo", value_name = "URL")]
+    pub fix_logo: Option<String>,
+
+    /// Default author name (or `@org` to reference the page's Organization `@id`) for `Article` during `--fix` or `--suggest-jsonld`.
+    #[arg(long = "fix-author", value_name = "NAME")]
+    pub fix_author: Option<String>,
+
     /// Regex pattern(s) for URLs/paths to exclude from audit. Can be repeated.
     #[arg(short, long = "exclude")]
     pub excludes: Vec<String>,
@@ -191,6 +239,10 @@ pub struct CliArgs {
     #[arg(long, value_enum)]
     pub format: Option<OutputFormat>,
 
+    /// Suppress terminal summary output (useful with `--output-report` or in scripts).
+    #[arg(short, long, default_value_t = false)]
+    pub quiet: bool,
+
     /// Disable terminal progress bar.
     #[arg(long, default_value_t = false)]
     pub no_progress: bool,
@@ -200,12 +252,52 @@ pub struct CliArgs {
     pub verbose: bool,
 }
 
+/// Validated options for `--fix` in offline `--dir` mode.
+#[derive(Debug, Clone, Default)]
+pub struct FixOptions {
+    pub enabled: bool,
+    pub dry_run: bool,
+    pub remove_hidden_faq: bool,
+    pub organization_logo: Option<String>,
+    pub default_author: Option<String>,
+    pub default_author_type: String,
+}
+
+/// Validated options for `--check-llms-txt` and `--suggest-llms-txt`.
+#[derive(Debug, Clone)]
+pub struct LlmsTxtOptions {
+    pub enabled: bool,
+    pub max_bytes: usize,
+    pub full_max_bytes: usize,
+    pub check_external_links: bool,
+    pub suggest: bool,
+    pub suggest_file: Option<PathBuf>,
+}
+
+impl Default for LlmsTxtOptions {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            max_bytes: 51_200,
+            full_max_bytes: 2 * 1024 * 1024,
+            check_external_links: false,
+            suggest: false,
+            suggest_file: None,
+        }
+    }
+}
+
 /// Validated runtime configuration derived from [`CliArgs`] and optional `.schemacheck.toml`.
 #[derive(Debug, Clone)]
 pub struct AuditConfig {
     pub input: AuditInput,
+    pub copy_to: Option<PathBuf>,
     pub output_report_dir: Option<PathBuf>,
+    pub suggest_jsonld: bool,
+    pub suggest_dir: Option<PathBuf>,
     pub check_assets: bool,
+    pub llms_txt: LlmsTxtOptions,
+    pub fix: FixOptions,
     pub exclude_patterns: Vec<Regex>,
     pub max_pages: Option<usize>,
     pub concurrency: usize,
@@ -216,6 +308,8 @@ pub struct AuditConfig {
     pub ignore_rules: HashSet<String>,
     pub severity_overrides: HashMap<String, Severity>,
     pub output_format: OutputFormat,
+    pub quiet: bool,
+    pub verbose: bool,
     pub show_progress: bool,
     pub loaded_config_path: Option<PathBuf>,
 }
@@ -369,10 +463,71 @@ impl AuditConfig {
             .or(file_cfg.user_agent)
             .unwrap_or_else(|| format!("schemacheck/{}", env!("CARGO_PKG_VERSION")));
 
+        let fix_file = file_cfg.fix.unwrap_or_default();
+        let organization_logo = args
+            .fix_logo
+            .clone()
+            .or(fix_file.organization_logo);
+        if let Some(logo) = &organization_logo {
+            Self::parse_http_url(logo)?;
+        }
+        let default_author = args.fix_author.clone().or(fix_file.default_author);
+        let default_author_type = fix_file
+            .default_author_type
+            .unwrap_or_else(|| "Organization".to_string());
+        let fix = FixOptions {
+            enabled: args.fix,
+            dry_run: args.dry_run,
+            remove_hidden_faq: args.fix_hidden_faq || fix_file.remove_hidden_faq.unwrap_or(false),
+            organization_logo,
+            default_author,
+            default_author_type,
+        };
+
+        let explicit_suggest_dir = args.suggest_dir.clone().or(file_cfg.suggest_dir);
+        let suggest_jsonld = args.suggest_jsonld
+            || file_cfg.suggest_jsonld.unwrap_or(false)
+            || explicit_suggest_dir.is_some();
+        let suggest_dir = if suggest_jsonld {
+            explicit_suggest_dir.or_else(|| output_report_dir.as_ref().map(|d| d.join("jsonld")))
+        } else {
+            None
+        };
+
+        let llms_file = file_cfg.llms_txt.unwrap_or_default();
+        let explicit_suggest_llms_file = args
+            .suggest_llms_file
+            .clone()
+            .or(file_cfg.suggest_llms_file);
+        let suggest_llms = args.suggest_llms_txt
+            || file_cfg.suggest_llms_txt.unwrap_or(false)
+            || explicit_suggest_llms_file.is_some();
+        let suggest_llms_file = if suggest_llms {
+            explicit_suggest_llms_file
+                .or_else(|| output_report_dir.as_ref().map(|d| d.join("llms.txt")))
+        } else {
+            None
+        };
+        let llms_txt = LlmsTxtOptions {
+            enabled: args.check_llms_txt || file_cfg.check_llms_txt.unwrap_or(false),
+            max_bytes: llms_file.max_bytes.unwrap_or(51_200).max(1),
+            full_max_bytes: llms_file.full_max_bytes.unwrap_or(2 * 1024 * 1024).max(1),
+            check_external_links: llms_file.check_external_links.unwrap_or(false),
+            suggest: suggest_llms,
+            suggest_file: suggest_llms_file,
+        };
+
+        let quiet = args.quiet || file_cfg.quiet.unwrap_or(false);
+
         Ok(Self {
             input,
+            copy_to: args.copy_to.clone(),
             output_report_dir,
+            suggest_jsonld,
+            suggest_dir,
             check_assets: args.check_assets || file_cfg.check_assets.unwrap_or(false),
+            llms_txt,
+            fix,
             exclude_patterns,
             max_pages: args.max_pages.or(file_cfg.max_pages),
             concurrency,
@@ -383,7 +538,9 @@ impl AuditConfig {
             ignore_rules,
             severity_overrides,
             output_format,
-            show_progress: !args.no_progress && output_format == OutputFormat::Text,
+            quiet,
+            verbose: args.verbose,
+            show_progress: !args.no_progress && !quiet && output_format == OutputFormat::Text,
             loaded_config_path,
         })
     }

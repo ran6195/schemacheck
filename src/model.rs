@@ -105,6 +105,7 @@ pub struct PageFacts {
     pub og_description: Option<String>,
     pub og_image: Option<String>,
     pub og_url: Option<String>,
+    pub og_site_name: Option<String>,
     pub article_published_time: Option<String>,
     pub article_modified_time: Option<String>,
     pub h1: Vec<String>,
@@ -135,6 +136,7 @@ pub enum RuleCategory {
     SchemaType,
     Adherence,
     CrossPage,
+    LlmsTxt,
 }
 
 /// Single deterministic audit finding.
@@ -165,6 +167,35 @@ pub struct Finding {
     pub hint: Option<String>,
 }
 
+/// How a [`SuggestedJsonLd`] snippet was produced for a page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SuggestionMode {
+    /// Generated from scratch using deterministic HTML facts (`JSONLD_MISSING` or broken JSON-LD).
+    Generated,
+    /// Existing page JSON-LD corrected deterministically in memory.
+    Fixed,
+}
+
+/// Ready-to-paste JSON-LD snippet suggested to fix or add structured data on a page.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SuggestedJsonLd {
+    /// Whether the snippet was generated from scratch or corrected from existing JSON-LD.
+    pub mode: SuggestionMode,
+    /// Complete HTML `<script type="application/ld+json">...</script>` snippet(s) ready to paste.
+    pub html_snippet: String,
+    /// Pretty-serializable JSON-LD block values (without `<script>` wrapper).
+    pub json_blocks: Vec<Value>,
+    /// Human-readable list of applied fixes or generated entities.
+    pub changes: Vec<String>,
+    /// Remaining issues that require manual input (cannot be inferred deterministically).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub manual_notes: Vec<String>,
+    /// Relative path inside `suggestions_dir` where the snippet file was written, if exported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_file: Option<String>,
+}
+
 /// Audit result for a single HTML page.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PageAudit {
@@ -178,6 +209,8 @@ pub struct PageAudit {
     pub jsonld_blocks: usize,
     pub schema_types: Vec<String>,
     pub findings: Vec<Finding>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_jsonld: Option<SuggestedJsonLd>,
 }
 
 /// Aggregate counters for a complete audit run.
@@ -195,6 +228,148 @@ pub struct AuditSummary {
     pub schema_type_counts: BTreeMap<String, usize>,
 }
 
+/// Breakdown of the deterministic audit score across 4 quality pillars (0..=100 each).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct PillarScores {
+    pub coverage: u8,
+    pub syntax: u8,
+    pub schema_completeness: u8,
+    pub adherence: u8,
+}
+
+/// A high-impact prioritized action item derived from grouped findings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PriorityAction {
+    pub code: String,
+    pub severity: Severity,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schema_type: Option<String>,
+    /// `"template"` (widespread across pages), `"site"` (cross-page), or `"puntuale"` (isolated).
+    pub scope: String,
+    pub affected_pages: usize,
+    pub occurrences: usize,
+    pub summary: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+}
+
+/// Deterministic executive summary and health evaluation attached to a [`SiteAuditReport`].
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct AuditEvaluation {
+    /// Overall health score from 0 to 100.
+    pub score: u8,
+    /// Letter grade (`A`, `B`, `C`, `D`, `F`).
+    pub grade: String,
+    /// Short Italian verdict label (e.g. `"Ottimo"`, `"Buono"`, `"Da migliorare"`, `"Critico"`).
+    pub status: String,
+    /// One-paragraph deterministic synthesis of the audit outcome.
+    pub overview: String,
+    /// Per-pillar scores (0..=100).
+    pub pillars: PillarScores,
+    /// Positive signals verified on the audited site.
+    pub strengths: Vec<String>,
+    /// Top prioritized fixes ranked by severity and breadth of impact.
+    pub top_priorities: Vec<PriorityAction>,
+}
+
+/// Verification status of a single link declared in `llms.txt`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LlmsTxtLinkStatus {
+    Ok,
+    Broken,
+    External,
+    Noindex,
+    NonCanonical,
+    Invalid,
+    Duplicate,
+}
+
+/// Audit details for a single Markdown link entry parsed from `llms.txt`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LlmsTxtLinkAudit {
+    pub line: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+    pub is_optional: bool,
+    pub title: String,
+    pub raw_url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resolved_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub is_external: bool,
+    pub is_markdown: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub http_status: Option<u16>,
+    pub status: LlmsTxtLinkStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// Dedicated audit summary for optional `/llms-full.txt`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct LlmsFullTxtAudit {
+    pub present: bool,
+    pub source_url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub http_status: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_type: Option<String>,
+    pub bytes: usize,
+    pub estimated_tokens: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub h1: Option<String>,
+    pub status_label: String,
+}
+
+/// Ready-to-publish `/llms.txt` draft generated deterministically from audited HTML and JSON-LD facts.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SuggestedLlmsTxt {
+    /// Complete Markdown payload ready to save as `/llms.txt`.
+    pub content: String,
+    pub bytes: usize,
+    pub estimated_tokens: usize,
+    pub sections_count: usize,
+    pub links_count: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_file: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+
+/// Dedicated site-level audit summary for `/llms.txt` (`--check-llms-txt`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct LlmsTxtAudit {
+    pub present: bool,
+    pub source_url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub http_status: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_type: Option<String>,
+    pub bytes: usize,
+    pub estimated_tokens: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub h1: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    pub sections_count: usize,
+    pub links_total: usize,
+    pub links_internal: usize,
+    pub links_external: usize,
+    pub links_broken: usize,
+    pub audited_pages_covered: usize,
+    pub audited_pages_total: usize,
+    pub errors: usize,
+    pub warnings: usize,
+    pub infos: usize,
+    pub status_label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub full_txt: Option<LlmsFullTxtAudit>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<LlmsTxtLinkAudit>,
+}
+
 /// Top-level JSON report emitted by `schemacheck`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SiteAuditReport {
@@ -207,6 +382,16 @@ pub struct SiteAuditReport {
     pub base_url: Option<String>,
     pub duration_ms: u64,
     pub summary: AuditSummary,
+    #[serde(default)]
+    pub evaluation: AuditEvaluation,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fix_summary: Option<crate::fix::FixSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggestions_dir: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub llms_txt: Option<LlmsTxtAudit>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_llms_txt: Option<SuggestedLlmsTxt>,
     pub pages: Vec<PageAudit>,
     pub site_findings: Vec<Finding>,
 }

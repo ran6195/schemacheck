@@ -1,6 +1,6 @@
 [package]
 name = "schemacheck"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "Deterministic JSON-LD and Schema.org adherence auditor for online and offline websites"
 license = "MIT"
